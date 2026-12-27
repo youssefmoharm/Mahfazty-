@@ -74,12 +74,17 @@ app password, which needs 2-step verification) and redeploy. The page then offer
 
 ## Assistant
 
-Ready questions work with nothing to set up. To let people type their own, create a free Cloudflare account, make a Workers AI API token
-(Workers AI, then Use REST API), and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` in Vercel, then redeploy. The free plan has
-10,000 neurons a day; `MINE` and `EVERYONE` in `src/server/assistant.ts` keep the app below it. `AI_MODEL` picks another model.
+Ready questions work with nothing to set up. For real conversation, create a free account at console.groq.com, turn on Zero Data Retention for
+the inference APIs (Settings, Data Controls), create an API key, set it as `GROQ_API_KEY` in Vercel (Production) and redeploy.
 
-The model gets the question and a fixed list of topics, never a name, a figure or an asset. It only says which topics the question is about;
-`src/lib/assistant.ts` works out every number from the records. Questions are not stored or logged.
+Each free model allows about 100 requests a day for the whole app, and one message can take two or three. When a model runs out the next in
+`AI_MODELS` takes over, and after the last one people see that the limit is reached and can use the ready questions. `MINE` and `EVERYONE` in
+`src/server/chat.ts` share the messages out.
+
+Before the first message each person agrees that their questions, and the figures and asset names an answer needs, go to Groq. Their name, email
+and transaction notes are never sent. The model only reads, through four tools in `src/lib/chat.ts`; the app works out every figure, and a
+sentence with a figure that neither the app nor the person gave is held back. Conversations and memories are private to their owner, are never
+shared in the family view, and are part of the export, the encrypted backups and account deletion.
 
 ## Family view
 
