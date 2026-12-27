@@ -22,6 +22,7 @@ const TOOLS: [Pair, [string, Pair, Pair][]][] = [
     ['/inflation', ['العائد الحقيقي', 'Real return'], ['مكسبك بعد التضخم، وقصاد الدهب والدولار.', 'Your gain after inflation, and against gold and dollars.']],
     ['/zakat', ['حاسبة الزكاة', 'Zakat calculator'], ['اللي عليك من دهبك ونقدك واستثماراتك.', 'What is due from your gold, cash and investments.']]]],
   [['ملفات وعيلة', 'Files and family'], [
+    ['/import', ['استيراد من Excel', 'Import from Excel'], ['هات أصولك كلها مرة واحدة من ملف Excel أو CSV.', 'Bring in all your assets at once from an Excel or CSV file.']],
     ['/report', ['التقرير الشهري', 'Monthly report'], ['ملف PDF بصافي ثروتك واللي اتغير في الشهر.', 'A PDF of your net worth and what changed.']],
     ['/sharing', ['عرض العيلة', 'Family view'], ['حد من عيلتك يشوف أصول تختارها، من غير ما يغيّر حاجة.', 'Someone in your family sees assets you choose, and can’t change them.']]]],
 ];

@@ -113,4 +113,9 @@ a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center}.
 .askbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:end;max-width:none;margin-bottom:12px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--elevated)}.askbar textarea{flex:1;min-width:0;min-height:44px;max-height:160px;field-sizing:content;resize:none;border:0;border-radius:8px;background:none;padding:10px 8px;font:inherit;color:inherit}@media(min-width:1000px){.askbar{bottom:16px}}.chips{display:flex;flex-wrap:wrap;gap:8px}
 .group{font-size:16px;color:var(--text-secondary);margin-bottom:10px}.tool h3{font-size:18px;margin:0 0 4px}
 .slide{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 0}.slide input{grid-column:1/-1;width:100%;min-height:36px;accent-color:var(--primary)}.slide output{font-weight:700}.total{font-size:26px;font-weight:700;margin-bottom:8px}
-.fields + .act { margin-top: 1.1rem; }
+.fields + .act, .s + .act { margin-top: 1.1rem; }
+.btn.file { position: relative; overflow: hidden; display: inline-flex; align-items: center; } .btn.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; } .btn.file:focus-within { outline: 2px solid var(--focus, var(--primary)); outline-offset: 2px; }
+.rows { list-style: none; padding: 0; margin: 12px 0; } .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); } .rows li:first-child { border-top: 0; }
+.rows .agree { background: none; padding: 0; } .rows .agree span { display: grid; min-width: 0; overflow-wrap: anywhere; } .rows .agree .s, .rows .agree .n { display: inline; } .rows .v { font-weight: 600; }
+.rows .dup, .rows .fix { grid-column: 1 / -1; padding-inline-start: 34px; } .rows .dup { color: var(--warning-text, var(--text-secondary)); } .rows .fix { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; } .rows .fix .err { margin: 0; }
+.sum { margin: 14px 0 8px; }
