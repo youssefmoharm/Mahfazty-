@@ -182,6 +182,12 @@ export function value(asset: Asset, position: Position, market: Market): Valued 
   const base = { asset, position };
   if (isPound(asset)) return { ...base, price: new D(1), rate: new D(1), value: money(position.quantity), gain: null, source: 'none', pricedOn: null, sourceName: null };
 
+  // A certificate or a circle is an amount of money: it only needs a rate when it is in another currency.
+  if (asset.category === 'savings') {
+    const rate = rateOf(asset.currency, market), m = asset.currency === 'EGP' ? null : market[asset.currency], v = position.quantity.isZero() ? ZERO : rate && money(position.quantity.times(rate));
+    return { ...base, price: new D(1), rate, value: v, gain: v && position.cost ? v.minus(position.cost) : null, source: m ? 'market' : 'none', pricedOn: m?.observedAt ?? null, sourceName: m?.source ?? null };
+  }
+
   let price: D | null = null, rate = rateOf(asset.currency, market), source: Valued['source'] = 'none', pricedOn: string | null = null, sourceName: string | null = null;
   if (asset.priceMode === 'market') {
     const symbol = (asset.category === 'cash' ? asset.currency : asset.category) as MarketSymbol, m = market[symbol];

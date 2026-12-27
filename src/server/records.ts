@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Asset, DayPrices, Liability, Market, MarketSymbol, Portfolio, Snapshot, Tx } from '@/lib/types';
+import type { Certificate, Circle, Plans } from '@/lib/savings';
 import type { Query } from './db';
 
 const iso = (x: Date | null) => (x ? x.toISOString() : null);
@@ -55,4 +56,12 @@ export async function loadBefore(q: Query): Promise<Partial<Record<MarketSymbol,
     select distinct on (p.symbol) p.symbol, p.price, p.observed_at from app.market_prices p join last l on l.symbol = p.symbol and l.source = p.source
     where p.observed_at <= l.observed_at - interval '20 hours' and p.observed_at > l.observed_at - interval '4 days' order by p.symbol, p.observed_at desc`);
   return Object.fromEntries(rows.map(r => [r.symbol, { price: r.price, observedAt: r.observed_at.toISOString() }]));
+}
+
+export async function loadPlans(q: Query, userId: string): Promise<Plans> {
+  const certificates = await q('select * from app.certificates where user_id = $1 order by ends_on, asset_id', [userId]), circles = await q('select * from app.circles where user_id = $1 order by starts_on, asset_id', [userId]);
+  return {
+    certificates: certificates.rows.map((c): Certificate => ({ assetId: c.asset_id, rates: c.rates.map(String), pays: c.pays, startsOn: c.starts_on, endsOn: c.ends_on })),
+    circles: circles.rows.map((c): Circle => ({ assetId: c.asset_id, liabilityId: c.liability_id, installment: c.installment, every: c.every, members: c.members, turn: c.turn, startsOn: c.starts_on, paidBefore: c.paid_before, receivedBefore: c.received_before })),
+  };
 }

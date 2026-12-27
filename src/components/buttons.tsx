@@ -1,10 +1,11 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { Fragment, useRef, useState, useTransition } from 'react';
-import { clearAsset, clearAssets, followMarket, renameAsset, setDeleted, type Result } from '@/app/actions/records';
+import { clearAsset, clearAssets, followMarket, renameAsset, setDeleted } from '@/app/actions/records';
+import type { Result } from '@/server/change';
 import { tr, type Lang } from '@/lib/i18n';
 
-function useAction(lang: Lang) {
+export function useAction(lang: Lang) {
   const router = useRouter(), [pending, start] = useTransition(), [error, setError] = useState('');
   return { pending, error, run: (f: () => Promise<Result>, then?: () => void) => start(async () => {
     let r: Result;
@@ -13,7 +14,7 @@ function useAction(lang: Lang) {
     if (r.ok) { setError(''); then ? then() : router.refresh(); } else setError(Object.values(r.errors)[0] ?? '');
   }), router };
 }
-const Problem = ({ text }: { text: string }) => (text ? <p className="err" role="alert" style={{ flexBasis: '100%' }}>{text}</p> : null);
+export const Problem = ({ text }: { text: string }) => (text ? <p className="err" role="alert" style={{ flexBasis: '100%' }}>{text}</p> : null);
 
 export function DeleteTx({ id, deleted, lang }: { id: string; deleted: boolean; lang: Lang }) {
   const t = tr(lang), a = useAction(lang), [armed, arm] = useState(false);

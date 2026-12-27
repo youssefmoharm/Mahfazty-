@@ -10,7 +10,7 @@ const OUNCE = '31.1034768';
 export interface Quote { symbol: MarketSymbol; price: string; source: string; observedAt: Date }
 
 async function get(url: string, headers: Record<string, string> = {}): Promise<unknown> {
-  const r = await fetch(url, { headers: { accept: 'application/json', ...headers }, cache: 'no-store', signal: AbortSignal.timeout(8000) });
+  const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'price-updater/1.0', ...headers }, cache: 'no-store', signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
   return r.json();
 }

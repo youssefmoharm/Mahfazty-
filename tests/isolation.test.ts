@@ -106,6 +106,25 @@ describe.skipIf(!owner)('database isolation', () => {
     expect((await person(me, q => q('select app.clear_asset($1) as done', [a]))).rows).toEqual([{ done: false }]);
     await person(me, q => q('delete from app.profiles'));
   });
+  test('a circle and a certificate belong to one person, and clearing them leaves every account as it was', async () => {
+    const me = randomUUID(), bank = randomUUID(), ring = randomUUID(), debt = randomUUID(), cert = randomUUID();
+    await person(me, async q => {
+      await q("insert into app.profiles (user_id, consent_text) values ($1, 'I agree that my records are stored.')", [me]); await newAsset(q, bank, me);
+      await q("insert into app.assets (id, user_id, category, name, unit, currency, form, price_mode) values ($1, $3, 'savings', 'ring', 'money', 'EGP', 'circle', 'manual'), ($2, $3, 'savings', 'cert', 'money', 'EGP', 'certificate', 'manual')", [ring, cert, me]);
+      await q("insert into app.liabilities (id, user_id, name, currency) values ($1, $2, 'ring', 'EGP')", [debt, me]);
+      await q("insert into app.circles (asset_id, user_id, liability_id, installment, every, members, turn, starts_on) values ($1, $2, $3, 100, 'month', 5, 2, '2026-10-01')", [ring, me, debt]);
+      await q("insert into app.certificates (asset_id, user_id, rates, pays, starts_on, ends_on) values ($1, $2, '{27,22.5}', 'month', '2026-01-01', '2028-01-01')", [cert, me]);
+      const tx = (cols: string, vals: string, args: unknown[]) => q(`insert into app.transactions (id, user_id, occurred_on, account_id, ${cols}) values ($1, $2, '2026-12-02', $3, ${vals})`, [randomUUID(), me, bank, ...args]);
+      await tx('type, asset_id, quantity, amount', "'buy', $4, 100, 100", [ring]); await tx('type, asset_id, quantity, amount', "'sell', $4, 100, 100", [ring]); await tx('type, liability_id, amount', "'borrow', $4, 400", [debt]); await tx('type, liability_id, amount, fee', "'repay', $4, 100, 5", [debt]);
+      await tx('type, asset_id, amount', "'interest', $4, 7", [cert]);
+    });
+    for (const table of ['circles', 'certificates']) { expect((await person(karim, q => q(`select 1 from app.${table}`))).rowCount, table).toBe(0); expect((await person(null, q => q(`select 1 from app.${table}`))).rowCount, table).toBe(0); await expect(person(me, q => q(`delete from app.${table}`))).rejects.toThrow(/permission denied/); }
+    await expect(person(karim, q => q("insert into app.certificates (asset_id, user_id, rates, pays, starts_on, ends_on) values ($1, $2, '{1}', 'month', '2026-01-01', '2027-01-01')", [cert, karim]))).rejects.toThrow();
+    for (const id of [ring, cert]) expect((await person(me, q => q('select app.clear_asset($1) as done', [id]))).rows).toEqual([{ done: true }]);
+    expect((await person(me, q => q('select type, amount, asset_id = $1 as here from app.transactions order by seq', [bank]))).rows).toEqual([['withdraw', '100.00'], ['deposit', '100.00'], ['deposit', '400.00'], ['withdraw', '105.00'], ['deposit', '7.00']].map(([type, amount]) => ({ type, amount, here: true })));
+    expect((await person(me, q => q('select (select count(*) from app.circles)::int + (select count(*) from app.certificates)::int + (select count(*) from app.liabilities)::int as n'))).rows).toEqual([{ n: 0 }]);
+    await person(me, q => q('delete from app.profiles'));
+  });
   test('people cannot invent market prices or snapshots', async () => {
     await expect(person(mona, q => q("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 1, 'x', now())"))).rejects.toThrow(/permission denied/);
     await expect(person(mona, q => q("insert into app.snapshots values ($1, '2026-12-01', 1, 1, 0, 0, '{}', '{}', '[]')", [mona]))).rejects.toThrow(/permission denied/);

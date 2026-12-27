@@ -103,3 +103,4 @@ a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center}.
 @media(min-width:760px){.steps{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:1fr;gap:20px}.steps>div{display:block;border:0;padding:0}.steps dd{text-align:start;font-size:20px;color:var(--text-primary)}}
 .pill{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:99px;color:var(--text-secondary);font-size:14px;font-weight:600}.pill[aria-current=true]{background:var(--selected);color:var(--text-primary)}
 .up,.down{white-space:nowrap}
+.due{margin:0;padding:0;list-style:none;max-height:340px;overflow:auto}.due li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border)}.due li:first-child{border-top:0}.due .done>span:first-child{color:var(--text-secondary)}.due b{color:var(--text-link)}.act form.full{display:block;flex:1 1 100%;max-width:520px}

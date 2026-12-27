@@ -7,7 +7,7 @@ import { D, isPound, type Totals, type Valued } from '@/lib/ledger';
 import type { Category, Portfolio, Tx } from '@/lib/types';
 
 export const PAINT: Record<Category, string> = {
-  real_estate: 'var(--chart-real-estate)', gold: 'var(--chart-gold)', stocks: 'var(--chart-stocks)', funds: 'var(--chart-funds)', cash: 'var(--chart-cash)', silver: 'var(--chart-silver)',
+  real_estate: 'var(--chart-real-estate)', gold: 'var(--chart-gold)', stocks: 'var(--chart-stocks)', funds: 'var(--chart-funds)', cash: 'var(--chart-cash)', silver: 'var(--chart-silver)', savings: 'var(--information)',
   other: 'repeating-linear-gradient(45deg,var(--text-muted) 0 2px,var(--surface) 2px 5px)',
 };
 export const Dot = ({ c }: { c: Category }) => <i className="dot" style={{ background: PAINT[c] }} />;
@@ -57,7 +57,12 @@ export function AssetRow({ h, f, today }: { h: Valued; f: Fmt; today: string }) 
 }
 
 const nameOf = (p: Portfolio, id: string | null) => p.assets.find(a => a.id === id)?.name ?? '';
-export const txTitle = (x: Tx, p: Portfolio, f: Fmt) => `${f.t(TYPE[x.type])}: ${x.liabilityId ? p.liabilities.find(l => l.id === x.liabilityId)?.name : nameOf(p, x.assetId)}`;
+const SAVED: Record<string, Partial<Record<Tx['type'], Pair>>> = {
+  certificate: { open: ['شهادة عندك', 'Certificate you had'], buy: ['ربط شهادة', 'Certificate opened'], sell: ['صرف شهادة', 'Certificate cashed in'], interest: ['عائد شهادة', 'Certificate interest'] },
+  circle: { open: ['أقساط جمعية مدفوعة', 'Circle payments so far'], buy: ['قسط جمعية', 'Circle payment'], sell: ['قبض جمعية', 'Circle turn received'] },
+};
+export const typeName = (x: Tx, p: Portfolio): Pair => SAVED[p.assets.find(a => a.id === x.assetId && a.category === 'savings')?.form ?? '']?.[x.type] ?? TYPE[x.type];
+export const txTitle = (x: Tx, p: Portfolio, f: Fmt) => `${f.t(typeName(x, p))}: ${x.liabilityId ? p.liabilities.find(l => l.id === x.liabilityId)?.name : nameOf(p, x.assetId)}`;
 export function txAmount(x: Tx, p: Portfolio, f: Fmt): string {
   const a = p.assets.find(y => y.id === x.assetId), money = (v: string) => `${f.own(v)} ${f.t(CURRENCY[x.currency])}`;
   if (x.amount) return money(x.amount);

@@ -1,42 +1,13 @@
 'use server';
-import { revalidatePath } from 'next/cache';
-import { after } from 'next/server';
 import { calculate } from '@/lib/ledger';
-import { isId, prepareAsset, prepareTx, problemText, type Errors, type Prepared, type Values } from '@/lib/entry';
-import { today, tr, type Lang } from '@/lib/i18n';
-import type { DayPrices, Market, Portfolio } from '@/lib/types';
+import { isId, prepareAsset, prepareTx, problemText, type Prepared } from '@/lib/entry';
+import { today } from '@/lib/i18n';
+import type { DayPrices } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
-import { asPerson, type Query } from '@/server/db';
+import { LIMIT, change, clean, refuse, type Result } from '@/server/change';
 import { pricesOf } from '@/server/day-prices';
-import { fillDays } from '@/server/prices';
-import { addAsset, addTx, changeTx, loadMarket, loadPortfolio } from '@/server/records';
+import { addAsset, addTx, changeTx } from '@/server/records';
 
-export type Result = { ok: true; id: string } | { ok: false; errors: Errors };
-const refuse = (lang: Lang, ar: string, en: string): Result => ({ ok: false, errors: { form: tr(lang)([ar, en]) } });
-const LIMIT = 5000;
-
-/** Reads what the browser sent as plain short text, whatever it claims to be. */
-function clean(v: unknown): Values {
-  if (!v || typeof v !== 'object') return {};
-  return Object.fromEntries(Object.entries(v).slice(0, 40).filter((e): e is [string, string] => typeof e[1] === 'string').map(([k, s]) => [k, s.slice(0, 300)]));
-}
-
-/** Runs one change at a time for each person, so two tabs can never spend the same money twice. */
-async function change(work: (c: { q: Query; userId: string; lang: Lang; portfolio: Portfolio; market: Market }) => Promise<Result>): Promise<Result> {
-  const { id: userId, profile } = await requirePerson();
-  try {
-    const r = await asPerson(userId, async q => {
-      await q('select pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
-      return work({ q, userId, lang: profile.lang, portfolio: await loadPortfolio(q, userId), market: await loadMarket(q) });
-    });
-    // An older purchase date needs older prices for its chart.
-    if (r.ok) { revalidatePath('/', 'layout'); after(() => fillDays().catch(e => console.error('Past prices were not filled', e instanceof Error ? e.message : e))); }
-    return r;
-  } catch (e) {
-    console.error('A change was not saved', e instanceof Error ? e.message : e);
-    return refuse(profile.lang, 'ماقدرناش نحفظ، ومفيش حاجة اتغيرت. جرّب تاني.', 'This could not be saved, and nothing changed. Try again.');
-  }
-}
 const failed = (p: Prepared): Result => ({ ok: false, errors: Object.keys(p.errors).length ? p.errors : { form: '—' } });
 
 /** Prices on a purchase date, for the form to fill in. */

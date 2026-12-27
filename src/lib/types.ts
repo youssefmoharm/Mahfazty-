@@ -1,7 +1,7 @@
 // Shapes shared by the database layer, the calculations and the screens.
 // Amounts travel as decimal strings, never as floating-point numbers.
 
-export const CATEGORIES = ['real_estate', 'gold', 'silver', 'stocks', 'funds', 'cash', 'other'] as const;
+export const CATEGORIES = ['real_estate', 'gold', 'silver', 'stocks', 'funds', 'cash', 'savings', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const CURRENCIES = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD'] as const;

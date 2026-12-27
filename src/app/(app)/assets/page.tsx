@@ -4,15 +4,18 @@ import { ClearAssets } from '@/components/buttons';
 import { Sources } from '@/components/sources';
 import { Allocation, AssetRow, Dot, Empty, Gain, Num } from '@/components/ui';
 import { CATEGORY, CURRENCY, dateText } from '@/lib/i18n';
-import { D, rateOf } from '@/lib/ledger';
+import { circleState } from '@/lib/savings';
+import { D, rateOf, value } from '@/lib/ledger';
 import { CATEGORIES } from '@/lib/types';
 import { openBook } from '@/server/book';
 
 export const metadata: Metadata = { title: 'الأصول' };
 
 export default async function Assets({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const book = await openBook(), { portfolio, totals, f, view, today, market } = book, { t } = f, q = await searchParams, one = (k: string) => (typeof q[k] === 'string' ? q[k] : '');
-  const held = totals.holdings.filter(h => h.position.quantity.gt(0) || h.asset.category === 'cash'), sold = totals.holdings.filter(h => !held.includes(h));
+  const book = await openBook(), { portfolio, plans, totals, f, view, today, market } = book, { t } = f, q = await searchParams, one = (k: string) => (typeof q[k] === 'string' ? q[k] : '');
+  // A circle stays listed until its last payment, even while the person owes it and holds nothing in it.
+  const going = plans.circles.filter(c => !circleState(c, portfolio, today).done).map(c => c.assetId), every = [...totals.holdings, ...portfolio.assets.filter(a => going.includes(a.id) && !totals.holdings.some(h => h.asset.id === a.id)).map(a => value(a, totals.ledger.positions.get(a.id)!, market))];
+  const held = every.filter(h => h.position.quantity.gt(0) || h.asset.category === 'cash' || going.includes(h.asset.id)), sold = totals.holdings.filter(h => !held.includes(h));
   const present = CATEGORIES.filter(k => held.some(h => h.asset.category === k)), type = present.find(k => k === one('type')), sort = one('sort') === 'gain' ? 'gain' : 'value', word = one('q').trim().toLowerCase();
   const by = sort === 'gain' ? (a: (typeof held)[0], b: (typeof held)[0]) => (b.gain ?? new D(-1e15)).cmp(a.gain ?? new D(-1e15)) : (a: (typeof held)[0], b: (typeof held)[0]) => (b.value ?? new D(0)).cmp(a.value ?? new D(0));
   const found = held.filter(h => (!type || h.asset.category === type) && h.asset.name.toLowerCase().includes(word)).sort(by);
@@ -28,7 +31,7 @@ export default async function Assets({ searchParams }: { searchParams: Promise<R
       : !found.length ? <Empty title={t(['مفيش أصل مطابق', 'No asset matches'])} text={t(['جرّب كلمة تانية أو اختار الكل.', 'Try another word, or choose All.'])} />
       : sort === 'gain' ? <section className="card">{found.map(h => <AssetRow key={h.asset.id} {...{ h, f, today }} />)}</section>
       : <div className="cards" style={{ margin: 0 }}>{CATEGORIES.filter(k => found.some(h => h.asset.category === k)).map(k => { const list = found.filter(h => h.asset.category === k); return <section className="card" key={k}><div className="ghead"><Dot c={k} /><h2>{t(CATEGORY[k])}</h2><b className="n">{f.whole(list.reduce((s, h) => s.plus(h.value ?? 0), new D(0)))}</b></div>{list.map(h => <AssetRow key={h.asset.id} {...{ h, f, today }} />)}</section>; })}</div>}
-    {sold.length ? <section className="card gap"><h2>{t(['بعتها بالكامل', 'Fully sold'])}</h2>{sold.map(h => <Link className="item" key={h.asset.id} href={`/assets/${h.asset.id}`}><b>{h.asset.name}</b><span className="s"><Gain g={h.position.realised} f={f} /></span></Link>)}</section> : null}
+    {sold.length ? <section className="card gap"><h2>{t(['بعتها أو خلصت', 'Sold or finished'])}</h2>{sold.map(h => <Link className="item" key={h.asset.id} href={`/assets/${h.asset.id}`}><b>{h.asset.name}</b><span className="s"><Gain g={h.position.realised} f={f} /></span></Link>)}</section> : null}
     <section className="card gap" id="liabilities"><div className="ghead"><h2>{t(['الالتزامات', 'Liabilities'])}</h2><b className="n">{f.whole(totals.totalLiabilities.neg())}</b></div>
       {debts.map(({ l, d }) => { const rate = rateOf(l.currency, market); return <div className="item" key={l.id}><b>{l.name}</b><b className="n">{rate ? f.whole(d.balance.times(rate).neg()) : '—'}</b><span className="s">{d.lastPaid ? t(['آخر سداد ', 'Last repaid ']) + dateText(d.lastPaid, view.lang) : t(['لسه مفيش سداد', 'No repayments yet'])}{l.currency !== 'EGP' ? <> · <Num>{f.own(d.balance)}</Num> {t(CURRENCY[l.currency])}</> : null}</span></div>; })}
       {debts.length ? null : <p className="s">{t(['مفيش التزامات.', 'No liabilities.'])}</p>}

@@ -8,7 +8,7 @@ export type T = ReturnType<typeof tr>;
 
 export const CATEGORY: Record<Category, Pair> = {
   real_estate: ['عقارات', 'Real estate'], gold: ['ذهب', 'Gold'], silver: ['فضة', 'Silver'], stocks: ['أسهم', 'Stocks'],
-  funds: ['صناديق', 'Funds'], cash: ['نقد', 'Cash'], other: ['أصول تانية', 'Other'],
+  funds: ['صناديق', 'Funds'], cash: ['نقد', 'Cash'], savings: ['شهادات وجمعيات', 'Certificates and circles'], other: ['أصول تانية', 'Other'],
 };
 export const CURRENCY: Record<Currency, Pair> = {
   EGP: ['جنيه', 'EGP'], USD: ['دولار', 'USD'], EUR: ['يورو', 'EUR'], GBP: ['إسترليني', 'GBP'], SAR: ['ريال سعودي', 'SAR'], AED: ['درهم إماراتي', 'AED'], KWD: ['دينار كويتي', 'KWD'],
@@ -33,6 +33,7 @@ export const purityName = (a: Pick<Asset, 'category' | 'fineness'>): Pair | null
 export const FORM: Record<string, Pair> = {
   bars: ['سبايك', 'Bars'], coins: ['جنيهات وعملات', 'Coins'], jewellery: ['مشغولات', 'Jewellery'],
   home: ['سكني', 'Residential'], shop: ['تجاري', 'Commercial'], land: ['أرض', 'Land'], other: ['نوع تاني', 'Other'],
+  certificate: ['شهادة ادخار', 'Bank certificate'], circle: ['جمعية', 'Savings circle'],
 };
 export const formsOf = (c: Category) => (c === 'gold' || c === 'silver' ? ['bars', 'coins', 'jewellery'] : c === 'real_estate' ? ['home', 'shop', 'land', 'other'] : []);
 

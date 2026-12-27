@@ -2,22 +2,26 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ClearAsset, FollowMarket, Rename } from '@/components/buttons';
 import { ProfitChart } from '@/components/profit';
+import { SavingsPage } from '@/components/savings';
 import { Sources } from '@/components/sources';
 import { Chip, Gain, Num, TxRow, categoryName, newest, statusOf } from '@/components/ui';
 import { CURRENCY, FORM, dateText, momentText, priceName, purityName, type Pair } from '@/lib/i18n';
-import { D, gramThen, isPound, purchase } from '@/lib/ledger';
+import { D, gramThen, isPound, purchase, value } from '@/lib/ledger';
 import { FIRST_DAY } from '@/lib/types';
 import { openBook } from '@/server/book';
 import { openHistory } from '@/server/history';
 
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params, book = await openBook(), { portfolio, market, totals, f, view, today } = book, { t } = f, h = totals.holdings.find(x => x.asset.id === id);
+  const { id } = await params, book = await openBook(), { portfolio, market, totals, f, view, today } = book, { t } = f, asset = portfolio.assets.find(x => x.id === id);
+  // A circle nobody has paid into yet has no transactions, so it is not among the holdings.
+  const h = totals.holdings.find(x => x.asset.id === id) ?? (asset?.category === 'savings' ? value(asset, totals.ledger.positions.get(id)!, market) : undefined);
   if (!h) notFound();
+  if (h.asset.category === 'savings') return <SavingsPage book={book} h={h} />;
   const { asset: a, position: p } = h, pound = isPound(a), status = statusOf(h, today), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null);
   const symbol = a.category === 'cash' ? (a.currency as 'USD') : a.category === 'gold' || a.category === 'silver' ? a.category : null, avg = p.cost && p.quantity.gt(0) && a.unit !== 'own' ? p.cost.div(p.quantity) : null, purity = purityName(a);
   const past = await openHistory();
   // Clearing takes the asset's own transactions with it. Transfers, and money it lent to other records, belong to both sides and stay.
-  const every = portfolio.transactions.filter(x => [x.assetId, x.accountId, x.toAssetId].includes(a.id)), own = (x: (typeof every)[0]) => x.assetId === a.id && x.type !== 'transfer';
+  const every = portfolio.transactions.filter(x => [x.assetId, x.accountId, x.toAssetId].includes(a.id)), own = (x: (typeof every)[0]) => x.assetId === a.id && x.type !== 'transfer' && (!x.accountId || x.accountId === a.id);
   const list = newest(portfolio.transactions.filter(x => !x.deletedAt && [x.assetId, x.accountId, x.toAssetId].includes(a.id)));
   const open = portfolio.transactions.find(x => x.type === 'open' && !x.deletedAt && x.assetId === a.id), metal = a.unit === 'gram', b = open && metal ? purchase(open) : null, then = open && gramThen(open);
   // The split only explains the whole gain while the holding is still exactly what was bought.
