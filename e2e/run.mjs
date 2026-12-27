@@ -25,6 +25,7 @@ const ai = createServer(async (q, r) => {
   if (/خلص الحد/.test(question) || (/التاني/.test(question) && body.model.includes('120b'))) { r.statusCode = 429; return r.end('{}'); }
   if (/عطل/.test(question)) { r.statusCode = 500; return r.end('{}'); }
   r.setHeader('content-type', 'text/event-stream'); const say = async (...texts) => { for (const t of texts) { r.write(line({ content: t })); await new Promise(f => setTimeout(f, 30)); } r.end('data: [DONE]\n\n'); };
+  if (last.role === 'system') return say('قيمة دهبك 78,750 ج.م. ', 'وهيوصل 9,876,543 جنيه قريب.');
   if (last.role === 'tool') {
     if (/"saved"/.test(last.content)) return say('تمام، ', 'هفتكر ده.');
     if (/"history"/.test(last.content)) return say('قلت قبل كده: ', JSON.parse(last.content).history.find(m => m.role === 'user')?.content ?? 'مش لاقي');

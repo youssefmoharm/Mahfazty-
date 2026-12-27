@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     async start(out) {
       const send = (x: object) => { if (open) try { out.enqueue(pen.encode(`${JSON.stringify(x)}\n`)); } catch { open = false; } };
       try {
-        for await (const x of reply(await worldOf(chatId), question, request.signal)) { if ('text' in x) said += x.text; if ('cards' in x) cards.push(...x.cards); send(x); }
+        for await (const x of reply(await worldOf(chatId), question, request.signal)) { if ('redo' in x) said = ''; if ('text' in x) said += x.text; if ('cards' in x) cards.push(...x.cards); send(x); }
         send({ done: await keep(userId, chatId, fresh, question, said, cards) });
       } catch (e) {
         // What was said is never logged.

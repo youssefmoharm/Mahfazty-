@@ -19,9 +19,9 @@ export async function GET(request: Request) {
   const memories = p.getAll('mem'), old: Said[] = p.getAll('past').map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content, date: '2026-11-20' })), said: Said[] = [], out: unknown[] = [];
   const w = (): World => ({ lang, today, said, memory: p.get('memory') !== 'off', memories, lookUp: async asks => asks.map(a => answer(a, c)), past: async () => old, remember: async n => { memories.push(n); return true; } });
   for (const q of p.getAll('q')) {
-    const t = Date.now(); let text = ''; const cards: string[] = [], noted: string[] = [];
-    try { for await (const x of reply(w(), q, request.signal)) { if ('text' in x) text += x.text; if ('cards' in x) cards.push(...x.cards.map(k => `${k.title} | ${k.big}`)); if ('noted' in x) noted.push(x.noted); } } catch (e) { text += ` [${e instanceof Error ? e.message : 'failed'}]`; }
-    out.push({ q, text, cards, noted, ms: Date.now() - t }); said.push({ role: 'user', content: q, date: today }, { role: 'assistant', content: text, date: today });
+    const t = Date.now(); let text = ''; const cards: string[] = [], noted: string[] = [], redone: string[] = [];
+    try { for await (const x of reply(w(), q, request.signal)) { if ('redo' in x) { redone.push(text); text = ''; } if ('text' in x) text += x.text; if ('cards' in x) cards.push(...x.cards.map(k => `${k.title} | ${k.big}`)); if ('noted' in x) noted.push(x.noted); } } catch (e) { text += ` [${e instanceof Error ? e.message : 'failed'}]`; }
+    out.push({ q, text, cards, noted, redone, ms: Date.now() - t }); said.push({ role: 'user', content: q, date: today }, { role: 'assistant', content: text, date: today });
   }
   return Response.json(out);
 }

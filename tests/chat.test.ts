@@ -9,12 +9,12 @@ describe('figures', () => {
   test('are read in Arabic and English, with their scale', () => { expect(figures('١٬٢٣٤٫٥ و 1.2 مليون و 50 ألف و 3k').map(x => x.v.toFixed())).toEqual(['1234.5', '1200000', '50000', '3000']); });
   test('pass only when the app or the person gave them, or they round one that was', () => {
     const k = known('{"value":"1,132,500 ج.م","r":"5,250.4"}', 'عندي ٧٠٠ جنيه');
-    for (const s of ['صافي ثروتك 1,132,500 جنيه.', 'حوالي 1.13 مليون جنيه', 'الجرام 5,250', '700 جنيه', 'عندك 3 أصول', 'عيار 21', 'سنة 2026', 'أهلًا بيك']) expect(k.covers(s), s).toBe(true);
+    for (const s of ['صافي ثروتك 1,132,500 جنيه.', 'حوالي 1.13 مليون جنيه', 'الجرام 5,250', '700 جنيه', 'عندك 3 أصول', 'عيار 21', 'سنة 2026', 'أهلًا بيك', 'صافي ثروتك 1\u202f132\u202f500 ج.م', '**1,132,500**']) expect(k.covers(s), s).toBe(true);
     for (const s of ['صافي ثروتك 1,132,600 جنيه.', 'حوالي 1.2 مليون', 'كسبت 5%', 'كسبت 10 جنيه', '777', 'عندك مليون جنيه', '٩٩٩٩ جنيه', '3 million']) expect(k.covers(s), s).toBe(false);
   });
   test('a sentence with an unknown figure never comes out, whatever pieces it arrives in', () => {
     const g = new Gate(known('52,500')); let out = ''; for (const c of 'قيمته 52,500 ج.م. وهيوصل 90,000 قريب! تمام؟\n- 52,500\n- 61,000\nخلاص') out += g.push(c); out += g.end();
-    expect(out).toContain('قيمته 52,500 ج.م. '); expect(out).toContain('تمام؟'); expect(out).toContain('خلاص'); expect(out).not.toMatch(/90,000|61,000/); expect(g.held).toBe(2);
+    expect(out).toContain('قيمته 52,500 ج.م. '); expect(out).toContain('تمام؟'); expect(out).toContain('خلاص'); expect(out).not.toMatch(/90,000|61,000/); expect(g.held).toHaveLength(2);
   });
   test('are worked out exactly', () => { expect([calculateFor(0.1, 'add', 0.2), calculateFor(1200000, 'divide', 12), calculateFor(1, 'divide', 0), calculateFor(25, 'percent', 200), calculateFor('1', 'add', 2), calculateFor(1, 'power', 2)]).toEqual(['0.3', '100000', null, '12.5', null, null]); });
 });
@@ -32,15 +32,19 @@ describe('a reply', () => {
   const run = async (w: World, q = 'hello') => { const out: Piece[] = []; for await (const p of reply(w, q, new AbortController().signal)) out.push(p); return { out, text: out.map(p => ('text' in p ? p.text : '')).join('') }; };
   afterEach(() => vi.unstubAllGlobals());
   test('looks figures up, then speaks about them', async () => {
-    models(call('look_up', { asks: [{ topic: 'net_worth' }] }), line({ content: 'You have 1,132,5' }) + line({ content: '00 EGP. It will be 2,000,000 soon.' })); const r = await run(world());
-    expect(r.text).toContain('You have 1,132,500 EGP.'); expect(r.text).not.toContain('2,000,000'); expect(r.text).toContain('removed a sentence'); expect(r.out.some(p => 'cards' in p && p.cards[0]!.nature === 'recorded')).toBe(true); expect(sent[1]!.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'c1' });
+    models(call('look_up', { asks: [{ topic: 'net_worth' }] }), line({ content: 'You have 1,132,5' }) + line({ content: '00 EGP. It will be 2,000,000 soon.' }), line({ content: 'You have 1,132,500 EGP. It will be 3,000,000 soon.' })); const r = await run(world());
+    expect(r.text).toContain('You have 1,132,500 EGP.'); expect(r.text).not.toMatch(/2,000,000|3,000,000/); expect(r.text).toContain('removed a sentence'); expect(r.out.some(p => 'cards' in p && p.cards[0]!.nature === 'recorded')).toBe(true); expect(sent[1]!.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'c1' });
+  });
+  test('an answer that skipped the look-up is taken back and given again with real figures', async () => {
+    models(line({ content: 'Hello. You have 5,555,555 EGP.' }), call('look_up', { asks: [{ topic: 'net_worth' }] }), line({ content: 'You have 1,132,500 EGP.' })); const r = await run(world()), at = r.out.findIndex(p => 'redo' in p);
+    expect(at).toBeGreaterThan(0); expect(r.out.slice(at).map(p => ('text' in p ? p.text : '')).join('')).toBe('You have 1,132,500 EGP.'); expect(sent[1]!.messages.at(-1)!.content).toContain('5,555,555');
   });
   test('moves to the next model when one is used up, and says so when all are', async () => { models(429, 500, line({ content: 'Hi.' })); expect((await run(world())).text).toBe('Hi.'); expect(new Set(sent.map(s => s.model)).size).toBe(3); models(429, 429, 429); await expect(run(world())).rejects.toBeInstanceOf(Spent); models(429, 500, 500); await expect(run(world())).rejects.not.toBeInstanceOf(Spent); });
-  test('an old figure from last month is not repeated as today’s', async () => { models(line({ content: 'You have 900,000 EGP.' })); expect((await run(world({ said: [{ role: 'assistant', content: 'You have 900,000 EGP.', date: '2026-11-20' }] }))).text).not.toContain('900,000'); });
+  test('an old figure from last month is not repeated as today’s', async () => { models(line({ content: 'You have 900,000 EGP.' }), line({ content: 'You have 900,000 EGP.' })); expect((await run(world({ said: [{ role: 'assistant', content: 'You have 900,000 EGP.', date: '2026-11-20' }] }))).text).not.toContain('900,000'); });
   test('remembers what the person said, and nothing when memory is off', async () => {
     const kept: string[] = [], remember = async (n: string) => { kept.push(n); return true; }; models(call('remember', { note: 'Saving for a flat' }), line({ content: 'Noted.' })); expect((await run(world({ remember }), 'I am saving for a flat')).out).toContainEqual({ noted: 'Saving for a flat' });
     models(call('remember', { note: 'x' }), line({ content: 'Ok.' })); await run(world({ remember, memory: false })); models(call('remember', { note: 'Has 555,000 EGP' }), line({ content: 'Ok.' })); await run(world({ remember })); expect(kept).toEqual(['Saving for a flat']);
   });
-  test('arithmetic takes known figures only', async () => { models(call('calculate', { a: 12345, op: 'add', b: 1 }), line({ content: 'It is 12,346.' })); expect((await run(world())).text).not.toContain('12,346'); models(call('calculate', { a: 1200, op: 'divide', b: 12 }), line({ content: 'That is 100 EGP.' })); expect((await run(world(), 'split 1200 over 12 months')).text).toBe('That is 100 EGP.'); });
+  test('arithmetic takes known figures only', async () => { models(call('calculate', { a: 12345, op: 'add', b: 1 }), line({ content: 'It is 12,346.' }), line({ content: 'It is 12,346.' })); expect((await run(world())).text).not.toContain('12,346'); models(call('calculate', { a: 1200, op: 'divide', b: 12 }), line({ content: 'That is 100 EGP.' })); expect((await run(world(), 'split 1200 over 12 months')).text).toBe('That is 100 EGP.'); });
   test('broken calls and silence still end in words', async () => { models(call('drop_tables', {}), ''); expect((await run(world())).text).toContain('could not answer'); });
 });

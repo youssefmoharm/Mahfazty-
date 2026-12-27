@@ -44,8 +44,8 @@ export function Assistant({ lang, today, ready, agreed, left, limit, chat }: { l
       for (;;) {
         const { done, value } = await reader.read(); if (done) break; buffer += value; const lines = buffer.split('\n'); buffer = lines.pop()!;
         for (const line of lines) {
-          const x = JSON.parse(line) as { text?: string; cards?: Card[]; noted?: string; done?: string; error?: string };
-          if (x.text) change(m => ({ content: m.content + x.text })); if (x.cards) change(m => ({ cards: [...m.cards, ...x.cards!] })); if (x.noted) change(m => ({ noted: [...(m.noted ?? []), x.noted!] })); if (x.error) change(() => ({ error: x.error }));
+          const x = JSON.parse(line) as { text?: string; redo?: true; cards?: Card[]; noted?: string; done?: string; error?: string };
+          if (x.redo) change(() => ({ content: '' })); if (x.text) change(m => ({ content: m.content + x.text })); if (x.cards) change(m => ({ cards: [...m.cards, ...x.cards!] })); if (x.noted) change(m => ({ noted: [...(m.noted ?? []), x.noted!] })); if (x.error) change(() => ({ error: x.error }));
           if (x.done && !id) { setId(x.done); window.history.replaceState(null, '', `/assistant/${x.done}`); }
         }
       }

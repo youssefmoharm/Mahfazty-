@@ -1,5 +1,5 @@
 import 'server-only';
-import { CHAT_CONSENT, Gate, Known, TOOLS, calculateFor, factsOf, natureOf, recent, searchPast, systemPrompt, type Card, type Said } from '@/lib/chat';
+import { CHAT_CONSENT, Gate, Known, TOOLS, calculateFor, factsOf, natureOf, recent, redoNote, searchPast, systemPrompt, type Card, type Said } from '@/lib/chat';
 import { readAsks, type Answer, type Ask } from '@/lib/assistant';
 import { cairoDay, tr, type Lang } from '@/lib/i18n';
 import { answerAll } from './assistant';
@@ -80,14 +80,15 @@ export async function worldOf(chatId: string | null): Promise<World> {
   };
 }
 
-export type Piece = { text: string } | { cards: Card[] } | { noted: string };
+/** `redo` takes back what this answer has said so far. */
+export type Piece = { text: string } | { redo: true } | { cards: Card[] } | { noted: string };
 /** Answers one message. The model sees the recent part of this conversation, what it remembers, and the figures it asks for. */
 export async function* reply(w: World, question: string, signal: AbortSignal): AsyncGenerator<Piece> {
   const t = tr(w.lang), known = new Known(Number(w.today.slice(0, 4))).add(question, w.today, ...w.said.filter(m => m.role === 'user').map(m => m.content), ...w.memories);
   // Figures from today's part of the conversation still hold; older ones have to be looked up again.
   for (const m of w.said) if (m.role === 'assistant' && m.date === w.today) known.add(m.content);
   const messages: Wire[] = [{ role: 'system', content: systemPrompt(w) }, ...recent(w.said, w.today), { role: 'user', content: question }], pick = { model: 0 };
-  let shown = false, held = 0;
+  let shown = false, held = 0, redone = false;
 
   async function* use(c: Call): AsyncGenerator<Piece, string> {
     let a: Record<string, unknown>; try { a = JSON.parse(c.args || '{}') ?? {}; } catch { return '{"error":"not understood"}'; }
@@ -109,12 +110,13 @@ export async function* reply(w: World, question: string, signal: AbortSignal): A
     }
     return '{"error":"no such tool"}';
   }
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 5; round++) {
     const gate = new Gate(known), list: Call[] = []; let own = '';
     const show = (out: string): Piece[] => { shown ||= !!out.trim(); return out ? [{ text: out }] : []; };
-    for await (const x of ask(messages, round < 3, pick, signal)) { if ('calls' in x) list.push(...x.calls); else { own += x.text; yield* show(gate.push(x.text)); } }
-    yield* show(gate.end()); held += gate.held;
-    if (!list.length) break;
+    for await (const x of ask(messages, round < 4, pick, signal)) { if ('calls' in x) list.push(...x.calls); else { own += x.text; yield* show(gate.push(x.text)); } }
+    yield* show(gate.end());
+    if (!list.length && gate.held.length && !redone && round < 4) { redone = true; shown = false; held = 0; yield { redo: true }; messages.push({ role: 'assistant', content: own }, { role: 'system', content: redoNote(gate.held) }); continue; }
+    held += gate.held.length; if (!list.length) break;
     if (own.trim()) yield { text: '\n' };
     messages.push({ role: 'assistant', content: own || null, tool_calls: list.map(c => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args || '{}' } })) });
     for (const c of list) messages.push({ role: 'tool', tool_call_id: c.id, content: yield* use(c) });
