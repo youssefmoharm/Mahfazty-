@@ -1,6 +1,6 @@
 import type { Asset, Liability, Market, Portfolio, Tx } from '@/lib/types';
 
-const asset = (id: string, x: Partial<Asset> = {}): Asset => ({ id, category: 'cash', name: id, unit: 'money', currency: 'EGP', fineness: null, form: null, kind: null, location: null, priceMode: 'market', ...x });
+const asset = (id: string, x: Partial<Asset> = {}): Asset => ({ id, category: 'cash', name: id, unit: 'money', currency: 'EGP', fineness: null, form: null, kind: null, location: null, acquiredOn: null, priceMode: 'market', ...x });
 export const ASSETS: Asset[] = [
   asset('bank'), asset('home'),
   asset('usd', { currency: 'USD' }), asset('usd2', { currency: 'USD' }),

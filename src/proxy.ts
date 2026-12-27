@@ -1,0 +1,8 @@
+import type { NextRequest } from 'next/server';
+import { auth } from '@/server/auth';
+
+/** Sends anyone without a session to sign in, and renews sessions. Every page and action still checks for itself. */
+export default function proxy(request: NextRequest) {
+  return auth().middleware({ loginUrl: '/sign-in' })(request);
+}
+export const config = { matcher: ['/overview/:path*', '/assets/:path*', '/transactions/:path*', '/settings/:path*', '/start', '/api/export'] };

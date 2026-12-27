@@ -24,7 +24,7 @@ create table app.profiles (
   user_id uuid primary key,
   display_name text not null default '' check (length(display_name) <= 60),
   language text not null default 'ar' check (language in ('ar', 'en')),
-  theme text not null default 'system' check (theme in ('system', 'light', 'dark')),
+  theme text not null default 'dark' check (theme in ('system', 'light', 'dark')),
   base_currency text not null default 'EGP' check (base_currency in ('EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD')),
   hide_amounts boolean not null default false,
   -- What the person agreed to, word for word, and when.
@@ -45,6 +45,7 @@ create table app.assets (
   form text check (form in ('bars', 'coins', 'jewellery', 'home', 'shop', 'land', 'other')),
   kind text check (length(kind) <= 60),
   location text check (length(location) <= 60),
+  acquired_on date,
   price_mode text not null check (price_mode in ('market', 'manual')),
   created_at timestamptz not null default now(),
   -- Lets other tables insist that an asset and the row pointing at it belong to the same person.

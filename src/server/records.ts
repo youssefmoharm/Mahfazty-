@@ -1,0 +1,45 @@
+import 'server-only';
+import type { Asset, Liability, Market, MarketSymbol, Portfolio, Snapshot, Tx } from '@/lib/types';
+import type { Query } from './db';
+
+const iso = (x: Date | null) => (x ? x.toISOString() : null);
+
+export async function loadPortfolio(q: Query, userId: string): Promise<Portfolio> {
+  const assets = await q('select * from app.assets where user_id = $1 order by created_at, id', [userId]);
+  const liabilities = await q('select * from app.liabilities where user_id = $1 order by created_at, id', [userId]);
+  const txs = await q('select * from app.transactions where user_id = $1 order by occurred_on, seq', [userId]);
+  return {
+    assets: assets.rows.map((a): Asset => ({ id: a.id, category: a.category, name: a.name, unit: a.unit, currency: a.currency, fineness: a.fineness, form: a.form, kind: a.kind, location: a.location, acquiredOn: a.acquired_on, priceMode: a.price_mode })),
+    liabilities: liabilities.rows.map((l): Liability => ({ id: l.id, name: l.name, currency: l.currency })),
+    transactions: txs.rows.map((x): Tx => ({
+      id: x.id, seq: Number(x.seq), type: x.type, date: x.occurred_on, assetId: x.asset_id, toAssetId: x.to_asset_id, accountId: x.account_id, liabilityId: x.liability_id,
+      quantity: x.quantity, amount: x.amount, currency: x.currency, rate: x.rate, price: x.price, cost: x.cost, fee: x.fee, memo: x.memo,
+      createdAt: iso(x.created_at)!, deletedAt: iso(x.deleted_at), edits: x.version - 1,
+    })),
+  };
+}
+
+/** The newest stored price of each symbol. */
+export async function loadMarket(q: Query): Promise<Market> {
+  const { rows } = await q<{ symbol: MarketSymbol; price: string; source: string; observed_at: Date }>('select distinct on (symbol) symbol, price, source, observed_at from app.market_prices order by symbol, observed_at desc, id desc');
+  return Object.fromEntries(rows.map(r => [r.symbol, { price: r.price, source: r.source, observedAt: r.observed_at.toISOString() }]));
+}
+
+export async function loadSnapshots(q: Query, userId: string): Promise<Snapshot[]> {
+  const { rows } = await q('select * from app.snapshots where user_id = $1 order by on_date', [userId]);
+  return rows.map((s): Snapshot => ({ date: s.on_date, netWorth: s.net_worth, totalAssets: s.total_assets, totalLiabilities: s.total_liabilities, contributed: s.contributed, categories: s.categories, prices: s.prices, missing: s.missing }));
+}
+
+export async function addAsset(q: Query, userId: string, a: Asset) {
+  await q(`insert into app.assets (id, user_id, category, name, unit, currency, fineness, form, kind, location, acquired_on, price_mode) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [a.id, userId, a.category, a.name, a.unit, a.currency, a.fineness, a.form, a.kind, a.location, a.acquiredOn, a.priceMode]);
+}
+const VALUES = (x: Tx) => [x.date, x.assetId, x.toAssetId, x.accountId, x.liabilityId, x.quantity, x.amount, x.currency, x.rate, x.price, x.cost, x.fee, x.memo];
+export async function addTx(q: Query, userId: string, x: Tx) {
+  await q(`insert into app.transactions (occurred_on, asset_id, to_asset_id, account_id, liability_id, quantity, amount, currency, rate, price, cost, fee, memo, id, user_id, type)
+    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`, [...VALUES(x), x.id, userId, x.type]);
+}
+export async function changeTx(q: Query, userId: string, x: Tx) {
+  await q(`update app.transactions set occurred_on = $1, asset_id = $2, to_asset_id = $3, account_id = $4, liability_id = $5, quantity = $6, amount = $7, currency = $8, rate = $9,
+    price = $10, cost = $11, fee = $12, memo = $13 where id = $14 and user_id = $15`, [...VALUES(x), x.id, userId]);
+}

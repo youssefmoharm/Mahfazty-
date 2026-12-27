@@ -1,0 +1,15 @@
+import { requirePerson } from '@/server/auth';
+import { asPerson } from '@/server/db';
+import { today } from '@/lib/i18n';
+
+export async function GET() {
+  const { id } = await requirePerson();
+  const copy = await asPerson(id, async q => {
+    const out: Record<string, unknown> = { exportedAt: new Date().toISOString() };
+    for (const [name, order] of [['profiles', 'user_id'], ['assets', 'created_at'], ['liabilities', 'created_at'], ['transactions', 'seq'], ['transaction_revisions', 'changed_at'], ['snapshots', 'on_date']] as const) {
+      out[name] = (await q(`select * from app.${name} where user_id = $1 order by ${order}`, [id])).rows;
+    }
+    return out;
+  });
+  return new Response(JSON.stringify(copy, null, 2), { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="mahfazty-${today()}.json"`, 'cache-control': 'no-store' } });
+}

@@ -25,6 +25,8 @@ export interface Asset {
   form: string | null;
   kind: string | null;
   location: string | null;
+  /** Purchase date, for the person's own reference. */
+  acquiredOn: string | null;
   /** `market` follows stored market prices; `manual` uses the last price the person entered. */
   priceMode: 'market' | 'manual';
 }
