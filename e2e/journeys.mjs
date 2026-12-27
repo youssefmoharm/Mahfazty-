@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 
-export default async function journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies }) {
+export default async function journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies, asked, newPhone }) {
   const { page } = a, form = page.locator('main form').last();
   const worth = async want => { await page.goto('/overview'); const s = await page.locator('.hero .big').innerText(); assert.ok(s.includes(want), `net worth is ${s}, expected ${want}`); };
   const pick = name => page.getByRole('button', { name, exact: true }).click(), save = () => form.locator('.act button.p').click();
@@ -156,6 +156,27 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
     await everywhere([['photo-asset', gold], ['price-alerts', '/price-alerts']]); await page.goto(gold); await page.locator('.photos button').click(); await page.locator('dialog.photo[open] img').waitFor(); await shot(page, 'photo-open'); await page.getByRole('button', { name: 'امسحها' }).click(); await page.getByRole('button', { name: 'أكّد المسح' }).click(); await page.locator('.photos').waitFor({ state: 'detached' }); assert.equal((await page.request.get(src)).status(), 404); assert.equal((await owner.query('select 1 from app.photo_trash')).rowCount, 1);
     await page.goto('/price-alerts'); await fill({ what: 'الدولار', price: '50' }); await save(); await page.locator('.err').first().waitFor(); await fill({ price: '52' }); await save(); await page.getByText('مستنيين يطلع لـ 52 جنيه').waitFor(); const check = () => fetch(`${site}/api/cron/prices`, { headers: { authorization: 'Bearer test-cron' } }).then(r => r.json()); assert.equal((await check()).alerts.reached, 0);
     await owner.query("insert into app.market_prices (symbol, price, source, observed_at) values ('USD', '52.5', 'ExchangeRate-API', now() + interval '1 second')"); assert.equal((await check()).alerts.reached, 1); assert.equal((await check()).alerts.reached, 0); await page.goto('/alerts'); await has(page, 'الدولار وصل 52.5 جنيه'); await page.goto('/price-alerts'); await shot(page, 'price-alert'); await page.getByRole('button', { name: 'امسح تنبيه الدولار' }).click(); await page.getByText('لسه مفيش تنبيهات').waitFor(); await owner.query("delete from app.market_prices where price = 52.5");
+  });
+  await step('the assistant answers from the records, and sends out nothing but the question', async () => {
+    await page.goto('/tools'); await page.getByRole('link', { name: /المساعد/ }).click(); await page.waitForURL('**/assistant'); assert.equal(await page.locator('.askbar').count(), 0);
+    await page.getByRole('button', { name: 'صافي ثروتي كام؟' }).click(); await page.locator('.turn .total').waitFor(); const said = await page.locator('.turn .total').innerText(); assert.equal(asked.length, 0); await page.goto('/overview'); assert.ok(said.includes((await page.locator('.hero .big').innerText()).match(/[\d,]{4,}/)[0]));
+    await page.goto('/assistant'); await page.locator('.agree input').check(); await page.getByRole('button', { name: 'شغّل الكتابة' }).click(); await page.locator('.askbar input').fill('عندي دهب بكام وعليا كام؟'); await page.getByRole('button', { name: 'اسأل', exact: true }).click(); await page.locator('.turn .card').nth(1).waitFor(); await has(page, 'قيمة ذهب', 'اللي عليك', 'فاضل 19 من 20'); await shot(page, 'assistant-asked');
+    assert.equal(asked.length, 1); for (const x of ['منى', 'mona', 'التوفير', 'شقة المعادي', 'قرض البنك']) assert.ok(!asked[0].includes(x), `${x} was sent out`);
+    for (const [q, said] of [['الجو عامل ايه', 'مافهمتش'], ['عطل', 'مش بيرد دلوقتي']]) { await page.locator('.askbar input').fill(q); await page.getByRole('button', { name: 'اسأل', exact: true }).click(); await page.locator('.turn .err', { hasText: said }).waitFor(); }
+    await everywhere([['assistant', '/assistant']]); await page.getByRole('button', { name: 'اقفل الكتابة واسحب موافقتي' }).click(); await page.locator('.askbar').waitFor({ state: 'detached' });
+  });
+  await step('the real return shows its source and its date', async () => {
+    await everywhere([['inflation-empty', '/inflation']]); for (const [y, v] of [[2019, 288.6], [2020, 303.1], [2021, 318.9], [2022, 363.3], [2023, 486.3], [2024, 623.8], [2025, 711.6]]) await owner.query("insert into app.inflation (source, month, value) values ('World Bank', make_date($1, 7, 1), $2)", [y, v]);
+    await page.goto('/tools'); await page.getByRole('link', { name: /العائد الحقيقي/ }).click(); await page.waitForURL('**/inflation'); await has(page, 'متوسط سنة 2025', 'البنك الدولي', 'المكسب الحقيقي', 'لو دهب', 'النقد بالجنيه'); await everywhere([['inflation', '/inflation']]);
+  });
+  await step('someone in the family sees the chosen asset only, until sharing stops', async () => {
+    await page.goto('/sharing'); await everywhere([['sharing-empty', '/sharing'], ['sharing-new', '/sharing/new']]); await page.goto('/sharing/new'); await fill({ email: 'Sara@example.com' }); await save(); await page.locator('.err').first().waitFor(); await page.locator('.pickrow', { hasText: 'التوفير' }).locator('input').check(); await page.locator('.agree input').check(); await save(); await page.waitForURL('**/sharing'); await has(page, 'sara@example.com', 'لسه ما قبلش');
+    // This address is not on the private test's list; the invitation alone lets it in.
+    const g = (await newPhone()).page; await join(g, 'sara@example.com'); await g.goto('/sharing'); await has(g, 'بيدعوك'); await shot(g, 'phone-invited'); await g.getByRole('button', { name: 'اقبل الدعوة' }).click(); await g.waitForURL(/sharing\/[0-9a-f-]{36}$/); await has(g, 'التوفير', 'منى'); await shot(g, 'phone-shared');
+    const html = await g.content(); for (const x of ['شقة المعادي', 'قرض البنك', 'المحفظة</b>', 'دولارات']) assert.ok(!html.includes(x), `${x} reached the family member`);
+    for (const u of [`/assets/${gold}`, '/sharing/00000000-0000-4000-8000-000000000000']) assert.equal((await g.goto(u)).status(), 404); await g.goto('/overview'); await has(g, 'محفظتك فاضية');
+    await page.goto('/sharing'); await has(page, 'قبل الدعوة'); await everywhere([['sharing', '/sharing']]); await g.goto('/sharing'); const link = await g.getByRole('link', { name: 'افتح' }).getAttribute('href'); assert.equal((await page.goto(link)).status(), 404);
+    await page.goto('/sharing'); await page.getByRole('button', { name: 'وقّف المشاركة' }).click(); await page.getByRole('button', { name: 'أكّد الإيقاف' }).click(); await page.getByText('مش بتشارك حاجة مع حد').waitFor(); assert.equal((await g.goto(link)).status(), 404); await g.goto('/sharing'); await has(g, 'مفيش حد بيشارك معاك');
   });
   await step('one asset can be cleared from its own page, and what it was linked to keeps its value', async () => {
     await page.goto('/assets');

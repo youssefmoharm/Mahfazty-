@@ -1,4 +1,5 @@
 import { fromSchedule } from '@/server/cron';
+import { refreshInflation } from '@/server/inflation';
 import { emptyTrash } from '@/server/photos';
 import { refreshPrices, takeSnapshots } from '@/server/prices';
 
@@ -9,5 +10,6 @@ export async function GET(request: Request) {
   if (!fromSchedule(request)) return new Response('Not allowed', { status: 401 });
   const prices = await refreshPrices(), snapshots = await takeSnapshots();
   await emptyTrash().catch(e => console.error('Old photo copies were not deleted:', e instanceof Error ? e.message : e));
-  return Response.json({ prices, snapshots }, { status: snapshots.failed ? 500 : 200 });
+  const inflation = await refreshInflation();
+  return Response.json({ prices, snapshots, inflation }, { status: snapshots.failed ? 500 : 200 });
 }

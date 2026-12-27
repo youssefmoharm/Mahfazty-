@@ -72,6 +72,21 @@ If Neon Auth was lost too, people sign up again and get new ids. The script list
 Alerts always show in the app. To email them too, for free and without a domain, set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (a Google
 app password, which needs 2-step verification) and redeploy. The page then offers email to each person.
 
+## Assistant
+
+Ready questions work with nothing to set up. To let people type their own, create a free Cloudflare account, make a Workers AI API token
+(Workers AI, then Use REST API), and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` in Vercel, then redeploy. The free plan has
+10,000 neurons a day; `MINE` and `EVERYONE` in `src/server/assistant.ts` keep the app below it. `AI_MODEL` picks another model.
+
+The model gets the question and a fixed list of topics, never a name, a figure or an asset. It only says which topics the question is about;
+`src/lib/assistant.ts` works out every number from the records. Questions are not stored or logged.
+
+## Family view
+
+An owner picks assets and an email. That person signs up or in with the same verified email, accepts, and sees today's value of those assets.
+An invited email may sign up even when it is not in `ALLOWED_EMAILS`, and keeps its own account when sharing stops. The database hands shared
+records over only through `app.shared_records()`, which checks on every call that the share still exists.
+
 ## What the daily job does
 
 It fetches prices, then stores one snapshot of each person's totals. A day that already has one keeps it. If a price is
@@ -84,6 +99,7 @@ missing, the snapshot lists what was left out, and that day is not used in compa
 | Gold | MetalCharts | World price turned into pounds per gram. Requires the link shown in the app. |
 | Silver | currency-api, CC0 | Daily. With a free MetalCharts key, hourly. |
 | Past days | [currency-api](https://github.com/fawazahmed0/exchange-api), CC0 | For purchase dates and the charts, from 7 March 2024 on, and kept in `app.day_prices`. A day without a price stays empty. |
+| Inflation | IMF consumer price index (monthly, from CAPMAS), World Bank (yearly) as fallback | No key. Looked up daily; the page shows the last month it covers. |
 | Shares and funds | Entered by hand | No free source with the right to show Egyptian prices was found. Looked again in December 2026: egxapi.com is free, but its terms are a draft and grant no right to show the data. |
 
 ## Known limits of the free plans

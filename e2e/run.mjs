@@ -17,7 +17,9 @@ const owner = new pg.Client({ connectionString: at('owner') }); await owner.conn
 const auth = await startAuth(AUTH);
 // Stands in for the private storage that keeps the encrypted copies.
 const copies = new Map(), BLOB = 54333, blob = createServer(async (q, r) => { const path = new URL(q.url, 'http://x').searchParams.get('pathname'), parts = []; for await (const c of q) parts.push(c); if (q.method === 'PUT') copies.set(path, Buffer.concat(parts)); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ url: `http://localhost/${path}`, downloadUrl: '', pathname: path, contentType: '', contentDisposition: '', etag: '' })); }).listen(BLOB);
-const env = { ...process.env, VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com' };
+// Stands in for the model. It records what it was sent, so the journeys can check that no figures leave the app.
+const asked = [], AI = 54334, ai = createServer(async (q, r) => { const parts = []; for await (const c of q) parts.push(c); const body = JSON.parse(Buffer.concat(parts)), question = body.messages.at(-1).content; asked.push(JSON.stringify(body)); r.setHeader('content-type', 'application/json'); if (/عطل/.test(question)) { r.statusCode = 500; return r.end('{}'); } r.end(JSON.stringify({ choices: [{ message: { content: /دهب/.test(question) ? '{"asks":[{"topic":"holdings","kind":"gold"},{"topic":"debts"}],"say":null}' : '{"asks":[],"say":null}' } }] })); }).listen(AI);
+const env = { ...process.env, CLOUDFLARE_API_URL: `http://localhost:${AI}`, CLOUDFLARE_ACCOUNT_ID: 'test', CLOUDFLARE_AI_TOKEN: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com' };
 const app = spawn('node_modules/.bin/next', ['start', '-p', String(APP)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; app.stdout.on('data', d => (log += d)); app.stderr.on('data', d => (log += d));
 for (let i = 0; i < 60; i++) { if (await fetch(site).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
@@ -72,10 +74,10 @@ try {
   await step('forms render for every kind of asset', async () => {
     for (const k of ['gold', 'cash', 'real_estate', 'stocks', 'funds', 'silver', 'other']) { await page.goto(`/assets/new/${k}`); await page.locator('form button.p').waitFor(); await shot(page, `new-${k}`); }
   });
-  await journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies });
+  await journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies, asked, newPhone: () => person({ viewport: { width: 390, height: 844 } }) });
   assert.deepEqual(problems, [], 'the browser reported errors');
   console.log('All journeys passed.');
 } catch (e) {
   failed = true; console.error(e); console.error('--- app log ---\n' + log.slice(-3000));
-} finally { await browser.close(); app.kill(); auth.close(); blob.close(); await owner.end(); }
+} finally { await browser.close(); app.kill(); auth.close(); blob.close(); ai.close(); await owner.end(); }
 process.exit(failed ? 1 : 0);

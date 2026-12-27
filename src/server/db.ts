@@ -41,5 +41,9 @@ async function transaction<T>(name: 'DATABASE_URL' | 'JOBS_DATABASE_URL', before
 export const asPerson = <T>(userId: string, work: (q: Query) => Promise<T>) =>
   transaction('DATABASE_URL', q => q("select set_config('app.user_id', $1, true)", [userId]), work);
 
+/** The same, for sharing: the database also needs the person's verified address to match an invitation. */
+export const asGuest = <T>(person: { id: string; email: string }, work: (q: Query) => Promise<T>) =>
+  transaction('DATABASE_URL', q => q("select set_config('app.user_id', $1, true), set_config('app.email', $2, true)", [person.id, person.email]), work);
+
 /** For the daily job: stores prices and snapshots, and cannot change anyone's records. */
 export const asJob = <T>(work: (q: Query) => Promise<T>) => transaction('JOBS_DATABASE_URL', async () => {}, work);

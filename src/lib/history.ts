@@ -88,3 +88,19 @@ export function history(p: Portfolio, days: Map<string, DayPrices['prices']>, ma
 }
 /** The point nearest before a day, or the first one there is. */
 export const pointAt = (list: DayPoint[], date: string) => list.filter(x => x.date <= date).at(-1) ?? list[0] ?? null;
+
+/** The person's own money going into (+) and out of (−) each asset that has a known cost, on the days it moved. Income received counts as money out. */
+export function flows(p: Portfolio): Map<string, { date: string; amount: D }[]> {
+  const bought = new Map(p.assets.map(a => [a.id, a.acquiredOn])), txs = p.transactions.filter(x => !x.deletedAt).map(x => { const on = x.type === 'open' ? bought.get(x.assetId!) : null; return on && on < x.date ? { ...x, date: on } : x; });
+  const out = new Map<string, { date: string; amount: D }[]>(), was = new Map<string, D>(), unknown = new Set(txs.filter(x => x.type === 'open' && x.cost === null).map(x => x.assetId));
+  const counted = p.assets.filter(a => !isPound(a) && !unknown.has(a.id));
+  for (const date of [...new Set(txs.map(x => x.date))].sort()) {
+    const { positions } = replay({ ...p, transactions: txs }, date);
+    for (const a of counted) {
+      const pos = positions.get(a.id)!; if (!pos.count || pos.cost === null) continue;
+      const paid = pos.cost.minus(pos.realised).minus(pos.income).plus(pos.fees), amount = paid.minus(was.get(a.id) ?? 0);
+      if (!amount.isZero()) { (out.get(a.id) ?? out.set(a.id, []).get(a.id)!).push({ date, amount }); was.set(a.id, paid); }
+    }
+  }
+  return out;
+}

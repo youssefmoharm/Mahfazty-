@@ -20,10 +20,13 @@ export function invited(email: string) {
   return list.includes('*') || list.includes(email.trim().toLowerCase());
 }
 
+/** Listed, or invited by someone to see what they share. */
+export const mayEnter = async (email: string) => invited(email) || (await asPerson('', q => q<{ ok: boolean }>('select app.is_admitted($1) as ok', [email.trim()]))).rows[0]!.ok;
+
 export interface Account { id: string; email: string }
 export const currentAccount = cache(async (): Promise<Account | null> => {
   const { data } = await auth().getSession(), user = data?.user;
-  return user?.emailVerified && invited(user.email) ? { id: user.id, email: user.email } : null;
+  return user?.emailVerified && (await mayEnter(user.email)) ? { id: user.id, email: user.email } : null;
 });
 export async function requireAccount(): Promise<Account> {
   return (await currentAccount()) ?? redirect('/sign-in');

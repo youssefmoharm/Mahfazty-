@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { CONSENT, type Pair } from '@/lib/i18n';
 import { CURRENCIES } from '@/lib/types';
-import { auth, currentAccount, invited, profileOf, requireAccount, requirePerson } from '@/server/auth';
+import { auth, currentAccount, mayEnter, profileOf, requireAccount, requirePerson } from '@/server/auth';
 import { asPerson } from '@/server/db';
 import { locale, remember } from '@/server/locale';
 
@@ -40,7 +40,7 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { error: t(CHECK_EMAIL), email: to };
   if (password.length < 10) return { error: t(SHORT), email: to };
   if (password.length > 128) return { error: t(['كلمة السر طويلة زيادة.', 'The password is too long.']), email: to };
-  if (!invited(to)) return { error: t(NOT_INVITED), email: to };
+  if (!(await mayEnter(to))) return { error: t(NOT_INVITED), email: to };
   const { error } = await auth().signUp.email({ email: to, password, name: to.split('@')[0]! });
   // The next screen looks the same whether or not the address already had an account, so nobody can probe for members.
   if (error && !says(error, /already exists/i)) return { error: await explain(error), email: to };
@@ -49,7 +49,7 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
 
 export async function signIn(_: FormState, f: FormData): Promise<FormState> {
   const { t } = await locale(), to = email(f);
-  if (!invited(to)) return { error: t(NOT_INVITED), email: to };
+  if (!(await mayEnter(to))) return { error: t(NOT_INVITED), email: to };
   const { data, error } = await auth().signIn.email({ email: to, password: String(f.get('password') ?? '') });
   if (says(error, /not (verified|confirmed)/i)) redirect(`/verify?email=${encodeURIComponent(to)}`);
   if (error || !data) return { error: await explain(error), email: to };
@@ -68,7 +68,7 @@ export async function verify(_: FormState, f: FormData): Promise<FormState> {
 /** Says the same thing for every address. */
 export async function sendCode(_: FormState, f: FormData): Promise<FormState> {
   const { t } = await locale(), to = email(f), type = f.get('type') === 'forget-password' ? 'forget-password' as const : 'email-verification' as const;
-  if (invited(to)) {
+  if (await mayEnter(to)) {
     const { error } = await auth().emailOtp.sendVerificationOtp({ email: to, type });
     if (error?.status === 429) return { error: await explain(error), email: to };
     if (error) console.warn('A code was not sent:', error.code, error.status);
