@@ -15,4 +15,6 @@ The assistant is a demo with no AI service. It matches a question to a fixed set
 
 The landing page always shows the sample portfolio and lists what does not work yet. The sign-in fields are locked, so no email or password can be typed. First steps can open an empty portfolio, which has no monthly records and so no comparisons.
 
+The app opens dark and the pages before it open light, as on the brand board, until someone picks a look.
+
 Limits: changing the base currency converts everything, past months included, at one sample rate; the real app should keep each month’s own rate. Notifications and account security are shown but not working. Data is copied, not downloaded, because the hosted page cannot start downloads. Payments go through accounts in pounds only, transfers need two accounts in the same currency.

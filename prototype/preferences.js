@@ -13,11 +13,11 @@ const switchRow = (id, name, hint, on) => `<div class="set"><div><span id="${id}
 const later = text => `<span class="s">${text}</span>`;
 
 views.preferences = () => {
-  const theme = document.documentElement.dataset.theme || 'auto', choose = (id, options, now) => `<select id="${id}">${options.map(([v, n]) => option(v, n, now)).join('')}</select>`;
+  const theme = look || 'auto', choose = (id, options, now) => `<select id="${id}">${options.map(([v, n]) => option(v, n, now)).join('')}</select>`;
   const card = (title, body) => `<section class="card"><h2>${t(title)}</h2>${body}</section>`;
   return `<div class="hero"><div><h1>${t(['الإعدادات', 'Settings'])}</h1><p class="s">${t(['بتتحفظ على المتصفح ده أول ما تغيّرها.', 'Saved in this browser as soon as you change them.'])}</p></div></div><div class="cards">
 ${card(['بياناتك', 'About you'], setting('p-name', t(['اسمك', 'Your name']), t(['بيظهر في الترحيب بس.', 'Only used in the greeting.']), `<input id="p-name" type="text" maxlength="40" autocomplete="off" value="${esc(prefs.name)}" aria-describedby="p-name-h">`) + setting('p-country', t(['البلد', 'Country']), t(['هتحدد وحدات الدهب ومصادر الأسعار لما نوصّلها.', 'Will set gold units and price sources once they are connected.']), choose('p-country', Object.entries(COUNTRY).map(([k, n]) => [k, t(n)]), prefs.country)))}
-${card(['اللغة والعملة والمظهر', 'Language, currency and appearance'], setting('p-lang', t(['اللغة', 'Language']), '', choose('p-lang', [[0, 'العربية'], [1, 'English']], l)) + setting('p-base', t(['العملة الأساسية', 'Base currency']), t(['كل الإجماليات بتتعرض بيها. المعاملات بتفضل بعملتها.', 'All totals are shown in it. Transactions keep their own currency.']), choose('p-base', Object.keys(RATE).map(k => [k, t(UNIT[k])]), prefs.base)) + setting('p-theme', t(['المظهر', 'Appearance']), '', choose('p-theme', [['auto', t(['زي الجهاز', 'Match device'])], ['light', t(['فاتح', 'Light'])], ['dark', t(['داكن', 'Dark'])]], theme)))}
+${card(['اللغة والعملة والمظهر', 'Language, currency and appearance'], setting('p-lang', t(['اللغة', 'Language']), '', choose('p-lang', [[0, 'العربية'], [1, 'English']], l)) + setting('p-base', t(['العملة الأساسية', 'Base currency']), t(['كل الإجماليات بتتعرض بيها. المعاملات بتفضل بعملتها.', 'All totals are shown in it. Transactions keep their own currency.']), choose('p-base', Object.keys(RATE).map(k => [k, t(UNIT[k])]), prefs.base)) + setting('p-theme', t(['المظهر', 'Appearance']), '', choose('p-theme', [['auto', t(['الأساسي (داكن)', 'Standard (dark)'])], ['device', t(['زي الجهاز', 'Match device'])], ['light', t(['فاتح', 'Light'])], ['dark', t(['داكن', 'Dark'])]], theme)))}
 ${card(['الخصوصية', 'Privacy'], switchRow('hide', t(['إخفاء المبالغ', 'Hide amounts']), t(['نقط مكان الأرقام، لو حد جنبك. النسب بتفضل ظاهرة.', 'Dots in place of amounts when someone is nearby. Percentages stay visible.']), prefs.hide) + switchRow('assistant', t(['المساعد يستخدم بياناتك', 'Let the assistant use your data']), t(['هنا الحسابات على جهازك بس. في التطبيق هنستأذنك الأول، ونبعت الإجماليات بس.', 'Here it all stays on your device. The real app will ask first and send only totals.']), prefs.assistant))}
 ${card(['الإشعارات', 'Notifications'], Object.entries(NOTIFY).map(([k, [n, h]]) => switchRow('n-' + k, t(n), t(h), prefs.notify[k])).join('') + `<div class="note"><span>${t(['النموذج بيحفظ اختيارك، بس مش بيبعت إشعارات.', 'The prototype keeps your choice but does not send notifications.'])}</span></div>`)}
 ${card(['بياناتك المسجّلة', 'Your data'], `<p class="s" style="margin-bottom:12px">${t(['انسخ كل اللي سجلته واحفظه عندك. في التطبيق هينزل ملف.', 'Copy everything you recorded and keep it. The real app will give you a file.'])}</p><div class="act"><button class="btn" data-copy="csv">${t(['انسخ المعاملات كجدول', 'Copy transactions as a table'])}</button><button class="btn" data-copy="json">${t(['انسخ كل البيانات', 'Copy all data'])}</button></div><div id="copied"></div>`)}
@@ -40,7 +40,7 @@ function wirePreferences() {
     if (id === 'p-country') setPref('country', v);
     if (id === 'p-base') { setPref('base', v); refocus('#p-base'); }
     if (id === 'p-lang') { l = +v; store('lang', l); refocus('#p-lang'); }
-    if (id === 'p-theme') { if (v === 'auto') { delete document.documentElement.dataset.theme; store('theme'); } else { document.documentElement.dataset.theme = v; store('theme', v); } refocus('#p-theme'); }
+    if (id === 'p-theme') { look = v === 'auto' ? '' : v; store('look', look || undefined); refocus('#p-theme'); }
   });
   $('#view').addEventListener('click', async e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
@@ -57,9 +57,9 @@ function wirePreferences() {
     }
     if ('wipe' in d) {
       if (armed !== 'wipe') { armed = 'wipe'; return refocus('[data-wipe]'); }
-      armed = null; for (const k of [STORE, PREFS, CHATS, 'theme', 'lang']) store(k);
+      armed = null; for (const k of [STORE, PREFS, CHATS, 'look', 'lang']) store(k);
       prefs = structuredClone(DEFAULTS); chats = { version: 1, current: null, next: 1, list: [] };
-      use(sampleData()); l = 0; delete document.documentElement.dataset.theme;
+      use(sampleData()); l = 0; look = '';
       location.hash = 'overview'; say(t(['اتمسح كل حاجة، ورجعت البيانات التجريبية', 'Everything was deleted and the sample data is back']));
     }
   });
