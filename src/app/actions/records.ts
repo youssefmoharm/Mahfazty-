@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { calculate } from '@/lib/ledger';
 import { isId, prepareAsset, prepareTx, problemText, type Errors, type Prepared, type Values } from '@/lib/entry';
 import { today, tr, type Lang } from '@/lib/i18n';
@@ -7,6 +8,7 @@ import type { DayPrices, Market, Portfolio } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
 import { asPerson, type Query } from '@/server/db';
 import { pricesOf } from '@/server/day-prices';
+import { fillDays } from '@/server/prices';
 import { addAsset, addTx, changeTx, loadMarket, loadPortfolio } from '@/server/records';
 
 export type Result = { ok: true; id: string } | { ok: false; errors: Errors };
@@ -27,7 +29,8 @@ async function change(work: (c: { q: Query; userId: string; lang: Lang; portfoli
       await q('select pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
       return work({ q, userId, lang: profile.lang, portfolio: await loadPortfolio(q, userId), market: await loadMarket(q) });
     });
-    if (r.ok) revalidatePath('/', 'layout');
+    // An older purchase date needs older prices for its chart.
+    if (r.ok) { revalidatePath('/', 'layout'); after(() => fillDays().catch(e => console.error('Past prices were not filled', e instanceof Error ? e.message : e))); }
     return r;
   } catch (e) {
     console.error('A change was not saved', e instanceof Error ? e.message : e);

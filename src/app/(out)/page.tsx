@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { NetWorthChart, type Point } from '@/components/chart';
+import { Chart, type Point } from '@/components/chart';
 import { Dot } from '@/components/ui';
 import { CATEGORY, type Pair } from '@/lib/i18n';
 import type { Category } from '@/lib/types';
@@ -27,7 +27,7 @@ export default async function Landing() {
   const tag = <span className="s">{t(['مثال بأرقام تجريبية', 'Example with made-up figures'])}</span>;
   return <>
     <section className="in lead"><div><h1>{t(['كل اللي تملكه.', 'Everything You Own.'])} <b>{t(['في صورة واحدة واضحة.', 'One Clear Picture.'])}</b></h1><p className="sub">{t(['دهب، عقارات، أسهم، صناديق ونقد، ناقص اللي عليك. ومع كل رقم، جه منين.', 'Gold, property, shares, funds and cash, minus what you owe. With every number, where it came from.'])}</p>{enter}<p className="s">{t(['نسخة أولى في تجربة خاصة.', 'A first release, in a private test.'])}</p></div>
-      <div className="dash" data-theme="dark" style={{ gridTemplateColumns: '1fr' }}><div className="face">{tag}<p className="tw">{t(['صافي الثروة', 'Net worth'])}</p><div className="big"><span className="n">{n(assets - debts)}</span> <small>{unit}</small></div><NetWorthChart points={points} today="2026-12-01" lang={lang} hide={false} plain /></div></div></section>
+      <div className="dash" data-theme="dark" style={{ gridTemplateColumns: '1fr' }}><div className="face">{tag}<p className="tw">{t(['صافي الثروة', 'Net worth'])}</p><div className="big"><span className="n">{n(assets - debts)}</span> <small>{unit}</small></div><Chart points={points} today="2026-12-01" lang={lang} hide={false} plain /></div></div></section>
     <section className="in split"><div><h2>{t(['اللي تملكه غير صافي ثروتك', 'What you own is not your net worth'])}</h2><p>{t(['القسط والقرض بيتخصموا قدامك، مش بيستخبوا جوّه الإجمالي.', 'Instalments and loans are subtracted in plain sight, not hidden inside a total.'])}</p></div>
       <div>{tag}<dl className="sums">{EXAMPLE.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt><Dot c={k} />{t(CATEGORY[k])}</dt><dd><span className="n">{n(v)}</span></dd></div>)}<dt className="rule">{t(['إجمالي الأصول', 'Total assets'])}</dt><dd className="rule"><span className="n">{n(assets)}</span></dd><dt>{t(['ناقص الالتزامات', 'Minus liabilities'])}</dt><dd><span className="n">−{n(debts)}</span></dd><dt className="rule end">{t(['صافي الثروة', 'Net worth'])}</dt><dd className="rule end"><span className="n">{n(assets - debts)}</span></dd></dl></div></section>
     <section className="in"><h2>{t(['إيه اللي شغال وإيه اللي لسه؟', 'What works, and what doesn’t yet?'])}</h2><div className="cards" style={{ margin: 0 }}><div><h3>{t(['شغال', 'Works now'])}</h3><ul className="yes">{READY.map(x => <li key={x[1]}>{t(x)}</li>)}</ul></div><div><h3>{t(['لسه مش موجود', 'Not there yet'])}</h3><ul className="no">{NOT_YET.map(x => <li key={x[1]}>{t(x)}</li>)}</ul></div></div></section>

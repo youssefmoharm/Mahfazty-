@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { after } from 'next/server';
-import { Nav } from '@/components/nav';
+import { Live } from '@/components/live';
+import { Nav, TopLinks } from '@/components/nav';
 import { Logo } from '@/components/ui';
 import { setLook } from '@/app/actions/account';
 import { requirePerson } from '@/server/auth';
+import { openAlerts } from '@/server/alerts';
 import { refreshIfOld } from '@/server/prices';
 import '../brand.css';
 import '../app.css';
@@ -16,6 +18,8 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile: { lang, theme } } = await requirePerson(), t = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   after(refreshIfOld);
+  // A failure here belongs to the page, which explains it. The menu still works.
+  const alerts = await openAlerts().then(a => a.length, () => 0);
   return (
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-theme={theme === 'system' ? undefined : theme}>
       <body>
@@ -25,6 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <main className="main" id="main">
             <div className="top"><span className="logo"><Logo lang={lang} /></span>
               <form className="tools" action={setLook} style={{ maxWidth: 'none' }}>
+                <TopLinks lang={lang} alerts={alerts} />
                 <button className="btn t" name="lang" value={lang === 'ar' ? 'en' : 'ar'} lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? 'English' : 'العربية'}</button>
                 {theme === 'system' ? null : <button className="btn t" name="theme" value={theme === 'dark' ? 'light' : 'dark'}>{theme === 'dark' ? t('فاتح', 'Light') : t('داكن', 'Dark')}</button>}
               </form>
@@ -32,7 +37,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {children}
           </main>
         </div>
-        <nav className="tabs" aria-label={t('الأقسام', 'Sections')}><Nav lang={lang} /></nav>
+        <nav className="tabs" aria-label={t('الأقسام', 'Sections')}><Nav lang={lang} tabs /></nav>
+        <Live />
       </body>
     </html>
   );

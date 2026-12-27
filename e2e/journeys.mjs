@@ -8,6 +8,7 @@ export default async function journeys({ a, b, join, has, shot, day, owner, env,
   const fill = async values => { for (const [k, v] of Object.entries(values)) { const x = page.locator(`#f-${k}`); (await x.evaluate(e => e.tagName)) === 'SELECT' ? await x.selectOption(/^[0-9a-f-]{36}$|^[A-Z]{3}$|^$/.test(v) ? v : { label: v }) : await x.fill(v); } };
   const add = async (kind, picks, values, more) => { await page.goto(`/assets/new/${kind}`); for (const p of picks) await pick(p); if (more) await page.locator('form details summary').click(); await fill(values); await save(); await page.waitForURL(/\/assets\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
   const record = async (type, values) => { await page.goto(`/transactions/new?type=${type}`); await fill(values); await save(); await page.waitForURL(/\/transactions\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
+  const NAMES = /منى|التوفير|المحفظة|دولارات|شقة المعادي|قرض البنك|العربية|ذهب عيار 21 مشغولات/g;
   let gold, sale, first;
 
   await step('cash, gold and dollars add up', async () => {
@@ -62,10 +63,30 @@ export default async function journeys({ a, b, join, has, shot, day, owner, env,
     await page.goto('/overview'); await has(page, 'آخر أسبوع', 'آخر شهر'); await shot(page, 'overview-dark');
     await page.goto('/assets'); await has(page, 'قرض البنك', 'شقة المعادي'); await shot(page, 'assets'); await page.goto(`/assets/${gold}`); await shot(page, 'asset'); await page.goto('/transactions'); await shot(page, 'transactions');
   });
+  await step('markets, analytics and alerts follow the prices, on a computer and a phone, in both languages', async () => {
+    // A year of past prices, with a week nobody recorded.
+    for (let i = 400; i > 0; i--) if (i < 100 || i > 107) for (const [s, p] of [['gold', 6000 - i * 4 + 150 * Math.sin(i / 9)], ['USD', 50 - i / 100]]) await owner.query("insert into app.day_prices (on_date, symbol, price, source) values ($1,$2,$3,'currency-api') on conflict do nothing", [day(-i), s, p.toFixed(4)]);
+    await owner.query("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 5900, 'MetalCharts', now() - interval '25 hours')");
+    assert.equal((await fetch(`${site}/api/cron/prices`)).status, 401); const r = await fetch(`${site}/api/cron/prices`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }); const out = await r.json(); assert.equal(r.status, out.prices.saved.length ? 200 : 500); console.log('     hourly:', JSON.stringify(out));
+    await page.goto('/overview'); await has(page, 'مكسب'); await page.goto('/markets'); await has(page, '6,000.00', '5,250.00', '4,500.00', '+100.00', 'MetalCharts', 'شقة المعادي', 'مش بتتحدّث لوحدها');
+    await page.locator('a.item', { hasText: 'عيار 21' }).click(); await page.waitForURL('**/markets/gold?k=875'); await has(page, '5,250.00', '+87.50', 'ذهب عيار 21'); assert.equal((await page.goto('/markets/nothing')).status(), 404);
+    await page.goto('/analytics'); await has(page, 'الفلوس اللي حطيتها', 'أداء كل أصل', 'مش نصيحة استثمار', 'من غير تاريخ شرا'); await page.locator('a.pill', { hasText: '3 شهور' }).click(); await page.waitForURL('**/analytics?from=3m'); await page.locator('a.pill[aria-current=true]', { hasText: '3 شهور' }).waitFor();
+    await page.goto('/alerts'); await has(page, 'عقارات'); await owner.query("update app.market_prices set observed_at = observed_at - interval '2 days' where symbol = 'gold'"); await page.reload(); await has(page, 'الدهب'); await page.goto('/markets'); await has(page, 'غير محدّث'); await shot(page, 'markets-old'); await owner.query("update app.market_prices set observed_at = observed_at + interval '2 days' where symbol = 'gold'");
+    const size = page.viewportSize();
+    for (const lang of ['ar', 'en']) for (const [name, width, height] of [['desktop', 1280, 900], ['phone', 375, 740]]) {
+      await page.setViewportSize({ width, height });
+      for (const [n, u] of [['markets', '/markets'], ['market', '/markets/gold?k=875'], ['analytics', '/analytics'], ['analytics-3m', '/analytics?from=3m'], ['alerts', '/alerts'], ['overview', '/overview'], ['asset', `/assets/${gold}`]]) {
+        await page.goto(u); if ((await page.getAttribute('html', 'lang')) !== lang) { await page.click('button[name=lang]'); await page.locator(`html[lang=${lang}]`).waitFor(); }
+        await shot(page, `new-${n}-${name}-${lang}`); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${u} scrolls sideways on ${name} ${lang}`);
+        if (lang === 'en') { const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g); assert.equal(left, null, `Arabic left in ${u}: ${left}`); }
+      }
+    }
+    await page.setViewportSize(size); await page.goto('/overview'); await page.click('button[name=lang]'); await page.locator('html[lang=ar]').waitFor();
+  });
   await step('theme, language, base currency and hidden amounts', async () => {
     await page.goto('/overview'); await page.click('button[name=theme]'); await page.locator('html[data-theme=light]').waitFor(); await shot(page, 'overview-light');
     await page.click('button[name=lang]'); await page.locator('html[lang=en]').waitFor(); await has(page, 'Net worth', 'Total liabilities'); await shot(page, 'overview-en');
-const left = (await main(page)).replace(/منى|التوفير|المحفظة|دولارات|شقة المعادي|قرض البنك|العربية|ذهب عيار 21 مشغولات/g, '').match(/.*[\u0600-\u06ff].*/g); assert.equal(left, null, `Arabic left in the English page: ${left}`);
+const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g); assert.equal(left, null, `Arabic left in the English page: ${left}`);
     await page.goto('/settings'); await shot(page, 'settings'); await page.selectOption('#base', 'USD'); await page.click('main form button.p'); await page.getByText('Saved.').waitFor(); await page.goto('/overview'); await has(page, 'Converted at');
     await page.goto('/settings'); await page.check('#hide'); await page.click('main form button.p'); await page.getByText('Saved.').waitFor(); await page.goto('/overview'); await has(page, '••••'); await shot(page, 'hidden');
     const html = await page.content(); assert.ok(!html.includes('1177750') && !html.includes('1,177,750'), 'a hidden amount is still in the page');

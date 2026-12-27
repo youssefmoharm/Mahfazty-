@@ -1,17 +1,21 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ClearAsset, FollowMarket, Rename } from '@/components/buttons';
+import { ProfitChart } from '@/components/profit';
 import { Sources } from '@/components/sources';
 import { Chip, Gain, Num, TxRow, categoryName, newest, statusOf } from '@/components/ui';
-import { CURRENCY, FORM, dateText, priceName, purityName, type Pair } from '@/lib/i18n';
+import { CURRENCY, FORM, dateText, momentText, priceName, purityName, type Pair } from '@/lib/i18n';
 import { D, gramThen, isPound, purchase } from '@/lib/ledger';
+import { FIRST_DAY } from '@/lib/types';
 import { openBook } from '@/server/book';
+import { openHistory } from '@/server/history';
 
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, book = await openBook(), { portfolio, market, totals, f, view, today } = book, { t } = f, h = totals.holdings.find(x => x.asset.id === id);
   if (!h) notFound();
   const { asset: a, position: p } = h, pound = isPound(a), status = statusOf(h, today), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null);
   const symbol = a.category === 'cash' ? (a.currency as 'USD') : a.category === 'gold' || a.category === 'silver' ? a.category : null, avg = p.cost && p.quantity.gt(0) && a.unit !== 'own' ? p.cost.div(p.quantity) : null, purity = purityName(a);
+  const past = await openHistory();
   // Clearing takes the asset's own transactions with it. Transfers, and money it lent to other records, belong to both sides and stay.
   const every = portfolio.transactions.filter(x => [x.assetId, x.accountId, x.toAssetId].includes(a.id)), own = (x: (typeof every)[0]) => x.assetId === a.id && x.type !== 'transfer';
   const list = newest(portfolio.transactions.filter(x => !x.deletedAt && [x.assetId, x.accountId, x.toAssetId].includes(a.id)));
@@ -22,7 +26,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   const priced = h.price && h.rate ? (a.category === 'cash' ? h.rate : h.price) : null, foreign = a.category !== 'cash' && a.currency !== 'EGP';
   return <>
     <Link className="back" href="/assets">{t(['كل الأصول', 'All assets'])}</Link>
-    <div className="hero"><div><h1>{a.name}</h1><p className="s">{categoryName(h, f)} {pound ? null : <Chip k={status} f={f} />} {h.pricedOn ? t(['بسعر يوم ', 'priced ']) + dateText(h.pricedOn, view.lang) : ''}</p>
+    <div className="hero"><div><h1>{a.name}</h1><p className="s">{categoryName(h, f)} {pound ? null : <Chip k={status} f={f} />} {h.pricedOn ? t(['بسعر يوم ', 'priced ']) + (h.source === 'market' ? momentText(h.pricedOn, view.lang) : dateText(h.pricedOn, view.lang)) : ''}</p>
       <div className="big"><Num>{h.value ? f.whole(h.value) : '—'}</Num> <small>{f.unit}</small></div>{h.value === null ? <p className="s">{t(['مالوش سعر، فمش محسوب في ثروتك.', 'It has no price, so it is not counted in your wealth.'])}</p> : pound ? null : <p><Gain g={h.gain} of={p.cost} f={f} /> {h.gain?.isZero() === false ? t(['على اللي لسه معاك', 'on what you still hold']) : ''}</p>}<Rename id={a.id} name={a.name} lang={view.lang} /></div>
       <div className="act"><Link className="btn p" href={`/transactions/new?asset=${a.id}&type=${a.category === 'cash' ? 'deposit' : 'buy'}`}>{t(['سجّل معاملة', 'Record a transaction'])}</Link>{pound ? null : <Link className="btn" href={`/transactions/new?type=value&asset=${a.id}`}>{t(['حدّث السعر', 'Update price'])}</Link>}{!pound && a.priceMode === 'manual' && symbol && market[symbol] ? <FollowMarket id={a.id} lang={view.lang} /> : null}<ClearAsset lang={view.lang} id={a.id} name={a.name} transactions={every.filter(own).length} linked={every.filter(x => !own(x)).length} /></div></div>
     {!pound && p.cost === null && open ? <div className="note warn mb"><span>{t(['سعر الشرا ناقص، فمش هنقدر نقولك كسبان ولا خسران.', 'The purchase price is missing, so we can’t tell whether you gained or lost.'])} <Link href={`/transactions/${open.id}/edit`} style={{ textDecoration: 'underline' }}>{t(['اكتب سعر الشرا', 'Enter what you paid'])}</Link></span></div> : null}
@@ -49,6 +53,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         {same ? <>{row(['قيمته دلوقتي', 'Worth now'], <Num>{f.whole(h.value!)}</Num>)}{b.metal && !open.gift && !b.short ? row(['فرق سعر المعدن', 'Change in the metal'], <Gain g={h.value!.minus(b.metal)} of={b.metal} f={f} />) : null}{row(['النتيجة', 'Result'], <Gain g={h.gain} of={p.cost} f={f} />)}</> : null}</dl>
         {b.short ? <div className="note warn"><span>{t(['اللي دفعته أقل من سعر المعدن يومها، فالمصنعية مش محسوبة. راجع العيار والوزن والتاريخ.', 'You paid less than the metal was worth that day, so the making charge is not worked out. Check the purity, weight and date.'])}</span></div> : null}
         <p className="s" style={{ marginTop: 10 }}>{then?.looked ? t([`سعر اليوم ده من ${open.daySource}، سعر عالمي متحوّل للجنيه، والمحلات ممكن تختلف. `, `That day’s price is from ${open.daySource}: a world price in pounds, and shops may differ. `]) : ''}<Link href={`/transactions/${open.id}/edit`} style={{ textDecoration: 'underline' }}>{t(['عدّل بيانات الشرا', 'Edit the purchase'])}</Link></p></section> : null}
+      {pound || p.cost === null ? null : <section className="card"><h2>{t(['مكسبك وخسارتك مع الوقت', 'Gain and loss over time'])}</h2><ProfitChart book={book} days={past.days} list={past.assets.get(a.id) ?? []} title={[`مكسبك أو خسارتك في ${a.name}`, `Gain or loss on ${a.name}`]} /><p className="s">{a.priceMode === 'manual' ? t(['الأصل ده سعره بإيدك ومش بيتحدّث لوحده، فالرسم بيتحرك في الأيام اللي كتبت فيها سعر.', 'You price this asset yourself, so the chart moves on the days you entered a price.']) : t(['من يوم ما اشتريته، بسعر السوق في كل يوم ناقص كل اللي دفعته. اللي بعته واللي استلمته محسوبين.', 'Since the day you bought it, at each day’s market price minus all you paid. Sales and income count.'])}{a.priceMode === 'market' && a.acquiredOn && a.acquiredOn < FIRST_DAY ? ` ${t([`أسعار الأيام القديمة متاحة عندنا من ${dateText(FIRST_DAY, view.lang)}.`, `Past prices are available from ${dateText(FIRST_DAY, view.lang)}.`])}` : ''}</p></section>}
       <section className="card"><h2>{t(['المعاملات', 'Transactions'])}</h2>{list.map(x => <TxRow key={x.id} x={x} p={portfolio} f={f} totals={totals} />)}</section></div>
     <Sources book={book} />
   </>;

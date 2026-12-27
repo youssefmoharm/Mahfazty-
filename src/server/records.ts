@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Asset, Liability, Market, MarketSymbol, Portfolio, Snapshot, Tx } from '@/lib/types';
+import type { Asset, DayPrices, Liability, Market, MarketSymbol, Portfolio, Snapshot, Tx } from '@/lib/types';
 import type { Query } from './db';
 
 const iso = (x: Date | null) => (x ? x.toISOString() : null);
@@ -42,4 +42,17 @@ export async function addTx(q: Query, userId: string, x: Tx) {
 export async function changeTx(q: Query, userId: string, x: Tx) {
   await q(`update app.transactions set occurred_on = $1, asset_id = $2, to_asset_id = $3, account_id = $4, liability_id = $5, quantity = $6, amount = $7, currency = $8, rate = $9,
     price = $10, cost = $11, fee = $12, memo = $13, gift = $14, making = $15, day_price = $16, day_source = $17 where id = $18 and user_id = $19`, [...VALUES(x), x.id, userId]);
+}
+
+/** Every stored past day, oldest first, for the charts. */
+export async function loadDays(q: Query, from: string): Promise<Map<string, DayPrices['prices']>> {
+  const { rows } = await q<{ on_date: string; prices: DayPrices['prices'] }>('select on_date, jsonb_object_agg(symbol, price::text) as prices from app.day_prices where on_date >= $1 group by on_date order by on_date', [from]);
+  return new Map(rows.map(r => [r.on_date, r.prices]));
+}
+/** The latest price the same source gave at least a day before the newest one, so a change is the market's and not a difference between sources. */
+export async function loadBefore(q: Query): Promise<Partial<Record<MarketSymbol, { price: string; observedAt: string }>>> {
+  const { rows } = await q<{ symbol: MarketSymbol; price: string; observed_at: Date }>(`with last as (select distinct on (symbol) symbol, source, observed_at from app.market_prices order by symbol, observed_at desc, id desc)
+    select distinct on (p.symbol) p.symbol, p.price, p.observed_at from app.market_prices p join last l on l.symbol = p.symbol and l.source = p.source
+    where p.observed_at <= l.observed_at - interval '20 hours' and p.observed_at > l.observed_at - interval '4 days' order by p.symbol, p.observed_at desc`);
+  return Object.fromEntries(rows.map(r => [r.symbol, { price: r.price, observedAt: r.observed_at.toISOString() }]));
 }

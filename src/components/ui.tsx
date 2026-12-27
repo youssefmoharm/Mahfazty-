@@ -2,10 +2,11 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CATEGORY, CURRENCY, TYPE, dateText, priceName, type Pair } from '@/lib/i18n';
 import type { Fmt } from '@/lib/format';
+import { TYPED_DAYS, daysSince, isFresh } from '@/lib/alerts';
 import { D, isPound, type Totals, type Valued } from '@/lib/ledger';
 import type { Category, Portfolio, Tx } from '@/lib/types';
 
-const PAINT: Record<Category, string> = {
+export const PAINT: Record<Category, string> = {
   real_estate: 'var(--chart-real-estate)', gold: 'var(--chart-gold)', stocks: 'var(--chart-stocks)', funds: 'var(--chart-funds)', cash: 'var(--chart-cash)', silver: 'var(--chart-silver)',
   other: 'repeating-linear-gradient(45deg,var(--text-muted) 0 2px,var(--surface) 2px 5px)',
 };
@@ -26,17 +27,13 @@ export function Chip({ k, f }: { k: Status; f: Fmt }) {
   const [c, tone, name] = STATUS[k];
   return <span className={`chip ${c}`} style={{ '--b': `var(--${tone}-soft)`, '--f': `var(--${tone})` } as React.CSSProperties}>{f.t(name)}</span>;
 }
-const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from.slice(0, 10))) / 864e5);
 export function statusOf(h: Valued, today: string): Status {
   if (isPound(h.asset)) return 'ok';
   if (h.value === null) return 'none';
   if (h.asset.unit === 'own') return 'est';
-  if (h.source === 'entered') return h.pricedOn && days(h.pricedOn, today) > 30 ? 'old' : 'man';
-  return h.pricedOn && days(h.pricedOn, today) > 2 ? 'old' : 'ok';
+  if (h.source === 'entered') return h.pricedOn && daysSince(h.pricedOn, today) > TYPED_DAYS ? 'old' : 'man';
+  return h.pricedOn && !isFresh({ source: h.sourceName ?? '', observedAt: h.pricedOn }) ? 'old' : 'ok';
 }
-/** Things the person can bring up to date: a price typed over a month ago, a valuation over half a year old, or no price at all. */
-export const needsReview = (h: Valued, today: string) => !h.position.quantity.isZero()
-  && (h.value === null || (h.source === 'entered' && h.pricedOn !== null && days(h.pricedOn, today) > (h.asset.unit === 'own' ? 180 : 30)));
 
 export function Gain({ g, of, f, none }: { g: D | null; of?: D | null; f: Fmt; none?: Pair }) {
   if (g === null) return <span className="s">{f.t(none ?? ['التكلفة مش مكتوبة', 'Cost not entered'])}</span>;

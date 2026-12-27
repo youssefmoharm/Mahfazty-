@@ -1,8 +1,8 @@
 import 'server-only';
-import { D } from '@/lib/ledger';
-import { cairoDay } from '@/lib/i18n';
-import { snapshot } from '@/lib/ledger';
-import { CURRENCIES, type MarketSymbol } from '@/lib/types';
+import { D, snapshot } from '@/lib/ledger';
+import { cairoDay, shiftDay, today } from '@/lib/i18n';
+import { CURRENCIES, FIRST_DAY, type MarketSymbol } from '@/lib/types';
+import { pricesOf } from './day-prices';
 import { asJob } from './db';
 import { loadMarket, loadPortfolio } from './records';
 
@@ -32,6 +32,17 @@ export function readRates(body: unknown): { quotes: Quote[]; usd: D; at: Date } 
   const quotes = CURRENCIES.filter(c => c !== 'EGP').map(c => ({ symbol: c, price: usd.div(positive(c === 'USD' ? 1 : b.rates![c], c)).toFixed(6), source: 'ExchangeRate-API', observedAt: at }));
   return { quotes, usd, at };
 }
+/** The same from exchangerate.fun, which publishes every hour. */
+export function readHourly(body: unknown): { quotes: Quote[]; usd: D; at: Date } {
+  const b = body as { base?: string; timestamp?: number; rates?: Record<string, number> };
+  if (b.base !== 'USD' || !b.rates || !b.timestamp) throw new Error('exchangerate.fun sent no rates');
+  const usd = positive(b.rates.EGP, 'The hourly pound rate'), at = moment(b.timestamp * 1000);
+  const quotes = CURRENCIES.filter(c => c !== 'EGP').map(c => ({ symbol: c, price: usd.div(positive(c === 'USD' ? 1 : b.rates![c], c)).toFixed(6), source: 'exchangerate.fun', observedAt: at }));
+  return { quotes, usd, at };
+}
+/** Hourly rates are kept only where they agree with the daily ones to within 5%. Two sources rarely go wrong together. */
+export const agreeing = (hourly: Quote[], daily: Quote[]) => hourly.filter(h => { const d = daily.find(x => x.symbol === h.symbol); return d && new D(h.price).div(d.price).minus(1).abs().lt(0.05); });
+
 /** Pounds per gram of pure metal, from a world price in dollars per troy ounce. */
 export function readMetal(symbol: 'gold' | 'silver', body: unknown, usd: D): Quote {
   const b = body as { price?: number; currency?: string; unit?: string; timestamp?: string };
@@ -44,14 +55,23 @@ export async function refreshPrices(): Promise<{ saved: string[]; failed: string
   const failed: string[] = [], note = (e: unknown) => { failed.push(e instanceof Error ? e.message : String(e)); };
   let quotes: Quote[] = [], usd: D | null = null;
   try { const r = readRates(await get('https://open.er-api.com/v6/latest/USD')); quotes = r.quotes; usd = r.usd; } catch (e) { note(e); }
+  try {
+    const r = readHourly(await get('https://api.exchangerate.fun/latest?base=USD')), good = agreeing(r.quotes, quotes);
+    if (good.length < r.quotes.length) failed.push('The hourly rates could not be confirmed by the daily ones');
+    quotes = [...quotes, ...good]; if (good.some(x => x.symbol === 'USD')) usd = r.usd;
+  } catch (e) { note(e); }
   usd ??= await asJob(loadMarket).then(m => (m.USD ? new D(m.USD.price) : null)).catch(() => null);
   if (usd) {
     try { quotes.push(readMetal('gold', await get('https://api.metalcharts.org/v1/gold'), usd)); } catch (e) { note(e); }
     const key = process.env.METALCHARTS_API_KEY;
-    // Silver needs a free MetalCharts key. Without one, people enter its price themselves.
+    // Live silver needs a free MetalCharts key. Without one, its price comes once a day with the day's prices.
     if (key) try {
       const b = await get('https://api.metalcharts.org/v1/prices', { authorization: `Bearer ${key}` }) as { data?: { XAG?: object }; timestamp?: string };
       quotes.push(readMetal('silver', { timestamp: b.timestamp, ...b.data?.XAG }, usd));
+    } catch (e) { note(e); }
+    else try {
+      const date = new Date().toISOString().slice(0, 10), day = await pricesOf(date);
+      if (day?.source === 'currency-api' && day.prices.silver) quotes.push({ symbol: 'silver', price: day.prices.silver, source: day.source, observedAt: new Date(`${date}T00:00:00Z`) });
     } catch (e) { note(e); }
   }
   const saved = await asJob(async q => {
@@ -70,14 +90,34 @@ export async function refreshPrices(): Promise<{ saved: string[]; failed: string
 }
 
 let lastTry = 0;
-/** Keeps prices current between daily runs, without asking a provider more than once in a while. */
+/** Keeps prices current while someone is using the app, on top of the hourly job. */
 export async function refreshIfOld() {
-  if (Date.now() - lastTry < 30 * 60_000) return;
+  if (Date.now() - lastTry < 5 * 60_000) return;
   lastTry = Date.now();
   try {
-    const { rows } = await asJob(q => q<{ fresh: boolean }>("select coalesce(max(received_at) > now() - interval '8 hours', false) as fresh from app.market_prices"));
+    const { rows } = await asJob(q => q<{ fresh: boolean }>("select coalesce(max(received_at) > now() - interval '20 minutes', false) as fresh from app.market_prices where symbol = 'gold'"));
     if (!rows[0]?.fresh) await refreshPrices();
   } catch (e) { console.error('Refreshing prices failed', e instanceof Error ? e.message : e); }
+}
+
+/**
+ * Fetches real past prices for the charts, newest day first: back to the earliest purchase anyone recorded, and a year at least.
+ * A day nobody published is tried a few times and then left empty.
+ */
+export async function fillDays(limit = 60): Promise<{ filled: number; missing: number }> {
+  const now = today(), { rows } = await asJob(q => q<{ d: string }>(`select d::date as d from generate_series(
+      greatest($1::date, least($2::date, (select min(acquired_on) from app.assets), (select min(occurred_on) from app.transactions where deleted_at is null))), $3::date, interval '1 day') d
+    where not exists (select from app.day_prices p where p.on_date = d::date) and not exists (select from app.day_gaps g where g.on_date = d::date and (g.tries >= 12 or g.tried_at > now() - interval '5 hours'))
+    order by d desc limit $4`, [FIRST_DAY, shiftDay(now, -366), shiftDay(now, -1), limit]));
+  let filled = 0;
+  const queue = rows.map(r => r.d), missed: string[] = [], down = () => !filled && missed.length >= 6;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let d = queue.shift(); d && !down(); d = queue.shift()) await pricesOf(d) ? filled++ : missed.push(d);
+  }));
+  // Nothing answered at all: the source is down, which says nothing about these days.
+  if (!down()) for (const d of missed) await asJob(q => q('insert into app.day_gaps (on_date) values ($1) on conflict (on_date) do update set tries = app.day_gaps.tries + 1, tried_at = now()', [d]));
+  const missing = missed.length;
+  return { filled, missing };
 }
 
 /** Stores today's totals for everyone who has records. A day that already has a snapshot keeps it. */

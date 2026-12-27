@@ -5,4 +5,4 @@ import { auth } from '@/server/auth';
 export default function proxy(request: NextRequest) {
   return auth().middleware({ loginUrl: '/sign-in' })(request);
 }
-export const config = { matcher: ['/overview/:path*', '/assets/:path*', '/transactions/:path*', '/settings/:path*', '/start', '/api/export'] };
+export const config = { matcher: ['/overview/:path*', '/assets/:path*', '/transactions/:path*', '/markets/:path*', '/analytics', '/alerts', '/settings/:path*', '/start', '/api/export'] };

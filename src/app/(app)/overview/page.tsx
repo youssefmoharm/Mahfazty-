@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Categories } from '@/components/categories';
-import { NetWorthChart, type Point } from '@/components/chart';
+import { Chart, type Point } from '@/components/chart';
+import { AlertList } from '@/components/alert-list';
+import { ProfitChart } from '@/components/profit';
 import { Sources } from '@/components/sources';
-import { Allocation, Chip, Dot, Gain, Num, TxRow, needsReview, newest, statusOf } from '@/components/ui';
+import { Allocation, Dot, Gain, Num, TxRow, newest } from '@/components/ui';
 import { CATEGORY, dateText, shiftDay, type Pair } from '@/lib/i18n';
 import { D, changeSince, rateOf, snapshotNear } from '@/lib/ledger';
 import type { Market, Snapshot } from '@/lib/types';
+import { openAlerts } from '@/server/alerts';
 import { openBook } from '@/server/book';
+import { openHistory } from '@/server/history';
 
 export const metadata: Metadata = { title: 'نظرة عامة' };
 
@@ -34,7 +38,7 @@ export default async function Overview() {
   };
   const nowPrices = Object.fromEntries(Object.entries(market as Market).map(([k, m]) => [k, m.price]));
   const points = [...whole.flatMap(s => point(s.date, s.netWorth, s.prices)), ...(comparable && (view.base === 'EGP' || rateOf(view.base, market)) ? point(today, totals.netWorth.toFixed(2), nowPrices) : [])];
-  const review = totals.holdings.filter(h => needsReview(h, today)), cats = [...totals.byCategory].filter(([, v]) => v.gt(0)).sort((a, b) => b[1].cmp(a[1]));
+  const alerts = await openAlerts(), past = await openHistory(), cats = [...totals.byCategory].filter(([, v]) => v.gt(0)).sort((a, b) => b[1].cmp(a[1]));
 
   return <>
     {hello}
@@ -45,11 +49,12 @@ export default async function Overview() {
     {totals.missing.length ? <div className="note warn mb"><span>{t(['مش محسوب في الإجمالي لأن مالوش سعر: ', 'Left out of the total because there is no price: '])}{totals.missing.map(m => m.name).join(t(['، ', ', ']))}</span></div> : null}
     <div className="under"><Link className="btn p" href="/transactions/new">{t(['سجّل معاملة', 'Record a transaction'])}</Link><Link className="btn" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></div>
     <div className="cards">
-      <section className="card"><h2>{t(['صافي ثروتك مع الوقت', 'Net worth over time'])}</h2>{points.length ? <NetWorthChart points={points} today={today} lang={view.lang} hide={view.hide} /> : <p className="s">{t(['مفيش يوم مكتمل الأسعار لسه.', 'No day has complete prices yet.'])}</p>}{points.length === 1 ? <p className="s">{t(['بنسجل لقطة كل يوم. الأيام اللي قبل ما تبدأ مش بنخمّنها.', 'One record is kept each day. Days before you started are never guessed.'])}</p> : null}</section>
+      <section className="card"><h2>{t(['صافي ثروتك مع الوقت', 'Net worth over time'])}</h2>{points.length ? <Chart points={points} today={today} lang={view.lang} hide={view.hide} /> : <p className="s">{t(['مفيش يوم مكتمل الأسعار لسه.', 'No day has complete prices yet.'])}</p>}{points.length === 1 ? <p className="s">{t(['بنسجل لقطة كل يوم. الأيام اللي قبل ما تبدأ مش بنخمّنها.', 'One record is kept each day. Days before you started are never guessed.'])}</p> : null}</section>
+      <section className="card"><div className="ghead mb"><h2>{t(['كسبان ولا خسران؟', 'Up or down?'])}</h2><Link className="back" href="/analytics">{t(['شوف التحليلات', 'See analytics'])}</Link></div><ProfitChart book={book} days={past.days} list={past.all} title={['مكسبك أو خسارتك في كل أصولك', 'Gain or loss on all your assets']} /><p className="s">{t(['كل أصولك مع بعض من يوم ما اشتريتها، بأسعار كل يوم. اللي سعره بإيدك محسوب على آخر سعر كتبته.', 'All your assets together since you bought them, at each day’s prices. The ones you price yourself use the last price you entered.'])}{past.left.length ? ` ${t(['مش محسوب لأن سعر شراه ناقص: ', 'Left out because what you paid is missing: '])}${past.left.map(a => a.name).join(t(['، ', ', ']))}.` : ''}</p></section>
       <section className="card"><h2>{t(['توزيع أصولك', 'What you own'])}</h2>{totals.totalAssets.gt(0) ? <Allocation totals={totals} /> : <p className="s">{t(['لسه مفيش أصول.', 'No assets yet.'])}</p>}{cats.map(([k, v]) => <div className="row" key={k}><Dot c={k} /><Link href={`/assets?type=${k}`}>{t(CATEGORY[k])}</Link><b><Num>{f.percent(v.div(totals.totalAssets).times(100), 0)}</Num></b><span className="v n" style={{ width: 'auto', minWidth: 80 }}>{f.whole(v)}</span></div>)}</section>
       {changes.length ? <section className="card wide"><h2>{t(['التغيير', 'Change'])}</h2><div className="changes">{changes.map(([n, c]) => <div key={n[1]}><span className="s">{t(n)}</span><b><Gain g={c.total} of={c.percent ? new D(c.total).div(c.percent).times(100) : null} f={f} /></b></div>)}</div></section> : null}
       <section className="card"><h2>{t(['المكسب والخسارة', 'Gains and losses'])}</h2><dl><dt>{t(['على اللي لسه معاك', 'On what you still hold'])}</dt><dd><Gain g={totals.unrealised} of={totals.knownCost} f={f} /></dd><dt>{t(['من اللي بعته', 'From sales'])}</dt><dd><Gain g={totals.realised} f={f} /></dd><dt>{t(['أرباح وفوايد استلمتها', 'Income received'])}</dt><dd><Num>{f.whole(totals.income)}</Num></dd></dl>{totals.holdings.some(h => h.position.cost === null && h.asset.currency + h.asset.category !== 'EGPcash') ? <p className="s" style={{ marginTop: 10 }}>{t(['الأصول اللي ماكتبتش تكلفتها مش داخلة في الحساب ده.', 'Assets without a cost are not part of this.'])}</p> : null}</section>
-      <section className="card"><h2>{t(['محتاج مراجعتك', 'Worth reviewing'])}</h2>{review.length ? review.map(h => <Link className="item" key={h.asset.id} href={`/transactions/new?type=value&asset=${h.asset.id}`}><b>{t(['حدّث سعر ', 'Update the price of '])}{h.asset.name}</b><span><Chip k={statusOf(h, today)} f={f} /></span><span className="s">{h.pricedOn ? t(['آخر سعر ', 'Last priced ']) + dateText(h.pricedOn, view.lang) : ''}</span></Link>) : <p className="s">{t(['مفيش حاجة مطلوبة منك.', 'Nothing to do.'])}</p>}</section>
+      <section className="card"><div className="ghead"><h2>{t(['التنبيهات', 'Alerts'])}</h2>{alerts.length > 3 ? <Link className="back" href="/alerts">{t([`كل التنبيهات (${alerts.length})`, `See all (${alerts.length})`])}</Link> : null}</div>{alerts.length ? <AlertList list={alerts.slice(0, 3)} t={t} /> : <p className="s">{t(['مفيش حاجة مطلوبة منك.', 'Nothing to do.'])}</p>}</section>
       <section className="card wide"><div className="ghead"><h2>{t(['آخر المعاملات', 'Recent transactions'])}</h2><Link className="back" href="/transactions">{t(['كل المعاملات', 'See all'])}</Link></div>{newest(live).slice(0, 4).map(x => <TxRow key={x.id} x={x} p={portfolio} f={f} totals={totals} />)}</section>
     </div>
     <Sources book={book} />

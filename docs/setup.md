@@ -35,7 +35,8 @@ and the site's address in the trusted domains.
 
 Import the repository, and set the variables from `.env.example` for Production and Preview. `vercel.json` places the app in
 Frankfurt, beside the database, and schedules the jobs below. They use Vercel Schedules, which the free plan allows every 15 minutes at
-most, started within 15 minutes of the set time. `/api/cron/daily` runs at 20:00 UTC, which is 22:00 or 23:00 in Cairo.
+most, started within 15 minutes of the set time. `/api/cron/prices` runs every hour: it
+refreshes prices, then fills in up to 60 past days that the gain and loss charts still need. `/api/cron/daily` runs at 20:00 UTC, which is 22:00 or 23:00 in Cairo.
 
 ## Backups
 
@@ -68,11 +69,12 @@ missing, the snapshot lists what was left out, and that day is not used in compa
 
 | Price | Source | Notes |
 |---|---|---|
-| Currencies | ExchangeRate-API, open access | Daily. Requires the link shown in the app. |
+| Currencies | [exchangerate.fun](https://github.com/haxqer/FreeExchangeRateApi) | Hourly, no key. It does not say where its rates come from, so a rate is used only when it is within 5% of ExchangeRate-API's daily rate. |
+| Currencies, check and fallback | ExchangeRate-API, open access | Daily. Requires the link shown in the app. |
 | Gold | MetalCharts | World price turned into pounds per gram. Requires the link shown in the app. |
-| Silver | MetalCharts | Only with a free key. Otherwise people enter it. |
-| Past days | [currency-api](https://github.com/fawazahmed0/exchange-api), CC0 | Looked up when someone enters a purchase date, from 7 March 2024 on, and kept in `app.day_prices`. A day without a price stays empty. |
-| Shares and funds | Entered by hand | No free source with the right to show Egyptian prices was found. |
+| Silver | currency-api, CC0 | Daily. With a free MetalCharts key, hourly. |
+| Past days | [currency-api](https://github.com/fawazahmed0/exchange-api), CC0 | For purchase dates and the charts, from 7 March 2024 on, and kept in `app.day_prices`. A day without a price stays empty. |
+| Shares and funds | Entered by hand | No free source with the right to show Egyptian prices was found. Looked again in December 2026: egxapi.com is free, but its terms are a draft and grant no right to show the data. |
 
 ## Known limits of the free plans
 
