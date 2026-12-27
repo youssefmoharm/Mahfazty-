@@ -62,7 +62,7 @@ views.pickAsset = () => `<a class="back" href="#assets">${t(['كل الأصول'
 const ADD = {
   gold: () => metalFields('gold'), silver: () => metalFields('silver'),
   cash: () => pick('ccy', ['العملة', 'Currency'], Object.keys(CURRENCY).map(k => [k, t(CURRENCY[k])])) + input('qty', ['المبلغ', 'Amount'])
-    + (form.v.ccy === 'EGP' ? '' : input('price', PRICE_NAME[form.v.ccy], { hint: form.v.ccy === 'USD' ? t(['سعر تجريبي، وتقدر تغيّره.', 'A sample rate. You can change it.']) : t(['اكتب السعر بالجنيه.', 'Enter the rate in pounds.']) }))
+    + (form.v.ccy === 'EGP' ? '' : input('price', PRICE_NAME[form.v.ccy], { hint: t(['سعر تجريبي، وتقدر تغيّره.', 'A sample rate. You can change it.']) }))
     + input('name', ['اسم المكان أو الحساب', 'Where it is kept'], { kind: 'text', hint: t(['مثلًا: حساب التوفير', 'For example: savings account']) }),
   stocks: () => input('name', ['اسم السهم', 'Name of the share'], { kind: 'text', cls: 'full' }) + input('qty', ['عدد الأسهم', 'Number of shares']) + input('price', ['سعر السهم دلوقتي', 'Price per share now']),
   funds: () => input('name', ['اسم الصندوق', 'Name of the fund'], { kind: 'text', cls: 'full' }) + input('qty', ['عدد الوثايق', 'Number of units']) + input('price', ['سعر الوثيقة دلوقتي', 'Price per unit now']),
@@ -174,7 +174,7 @@ function settle() {
   if (v.acct === undefined) v.acct = type === 'borrow' ? '' : type === 'interest' && asset(v.a) && isPound(asset(v.a)) ? v.a : accounts()[0]?.id || '';
   v.ccy ||= 'EGP';
   if (foreign() && ['deposit', 'withdraw'].includes(type)) v.rate ||= String(pos(foreign()).price);
-  else if (v.ccy === 'USD') v.rate ||= String(SAMPLE_PRICE.USD);
+  else if (v.ccy !== 'EGP') v.rate ||= String(SAMPLE_PRICE[v.ccy]);
 }
 
 function readRecord() {
@@ -301,7 +301,7 @@ function wireForms() {
     const b = e.target.closest('[data-pick]'); if (!b || !form) return;
     const { pick: k, value } = b.dataset;
     if (k === 'type') { form.type = value; delete form.v.acct; delete form.v.rate; } else form.v[k] = value;
-    if (k === 'ccy') form.v.price = value === 'USD' ? String(SAMPLE_PRICE.USD) : '';
+    if (k === 'ccy') form.v.price = String(SAMPLE_PRICE[value] || '');
     form.errors = null; redraw(`[data-pick="${k}"][data-value="${value}"]`);
   });
   view.addEventListener('submit', e => {

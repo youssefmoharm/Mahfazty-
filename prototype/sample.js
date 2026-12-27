@@ -2,11 +2,7 @@
 // Text pairs are [Arabic, English].
 
 const TODAY = '2026-12-27';
-const SAMPLE_PRICE = { gold21: 5000, silver999: 85, USD: 50 };
-const LAST_SNAPSHOT = { date: '2026-11-30', netWorth: 4215000 };
-const SNAPSHOTS = [3620, 3655, 3710, 3705, null, 3820, 3905, 3960, 4040, 4110, 4215].map(x => x && x * 1000);
-const MONEY_IN = [3620, 3640, 3665, 3690, 3715, 3760, 3800, 3840, 3880, 3930, 3980].map(x => x * 1000);
-
+const SAMPLE_PRICE = { gold21: 5000, silver999: 85, USD: 50, EUR: 54.2 };
 const UNIT = {
   m2: ['متر مربع', 'm²'], g: ['جرام', 'g'], shares: ['سهم', 'shares'], units: ['وثيقة', 'units'],
   EGP: ['جنيه', 'EGP'], USD: ['دولار', 'USD'], EUR: ['يورو', 'EUR'], own: ['ملكية', 'owned'],
@@ -37,11 +33,11 @@ function sampleData() {
     { d: '2022-03-14', type: 'borrow', debt: 'flat-instalments', amt: 533000 },
     { d: '2025-01-20', type: 'buy', a: 'gold-bars', qty: 80, amt: 312000 },
     { d: '2025-02-03', type: 'buy', a: 'telecom-shares', qty: 3000, amt: 260000 },
+    { d: '2025-10-03', type: 'borrow', debt: 'car-loan', amt: 242500 },
     { d: '2025-11-12', type: 'buy', a: 'bank-shares', qty: 5000, amt: 375000 },
     { d: '2026-01-01', type: 'deposit', a: 'bank-account', amt: 221600 },
     { d: '2026-01-01', type: 'deposit', a: 'home-cash', amt: 15000 },
     { d: '2026-01-08', type: 'buy', a: 'money-fund', qty: 38709.68, amt: 440000 },
-    { d: '2026-02-03', type: 'borrow', debt: 'car-loan', amt: 242500 },
     { d: '2026-05-20', type: 'value', a: 'flat', price: 20000 },
     { d: '2026-06-02', type: 'buy', a: 'dollars', qty: 2500, amt: 120500 },
     { d: '2026-06-10', type: 'buy', a: 'gold-bars', qty: 25, amt: 109000 },
@@ -58,4 +54,28 @@ function sampleData() {
   return { version: 1, next: tx.length + 1, assets, debts, tx };
 }
 
-if (typeof module !== 'undefined') module.exports = { sampleData, TODAY, LAST_SNAPSHOT };
+/**
+ * Month-end records for January to November, worked out once from the sample
+ * transactions and that month's sample prices. May is missing on purpose.
+ */
+function sampleSnapshots(snapshot) {
+  return [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30].map((day, i) => {
+    if (i === 4) return null;
+    const data = sampleData();
+    for (const a of data.assets) if (a.h) { a.price = a.h[i]; a.pd = TODAY; }
+    return snapshot(data, `2026-${String(i + 1).padStart(2, '0')}-${day}`);
+  });
+}
+
+// Sample market prices. `prev` is the previous close in the same unit.
+const SILVER_H = [70, 71, 73, 72, 75, 77, 78, 80, 79, 82, 84, 85], GOLD_H = [4000, 4080, 4150, 4200, 4280, 4360, 4420, 4500, 4600, 4750, 4880, 5000];
+const NOW = ['النهارده 2:30 م', 'Today, 2:30 PM'];
+const MARKET = [
+  ...[[24, 24 / 21], [22, 22 / 21], [21, 1], [18, 18 / 21]].map(([k, f]) => ({ id: 'gold' + k, group: 'metals', c: 'gold', n: [`ذهب عيار ${k}`, `${k}K gold`], unit: ['جنيه للجرام', 'EGP per gram'], price: 5000 * f, prev: 4975 * f, at: NOW, st: 'ok', h: GOLD_H.map(x => x * f) })),
+  { id: 'silver999', group: 'metals', c: 'silver', n: ['فضة 999', '999 silver'], unit: ['جنيه للجرام', 'EGP per gram'], price: 85, prev: 85.6, at: NOW, st: 'ok', h: SILVER_H },
+  { id: 'usd', group: 'fx', ccy: 'USD', n: ['دولار أمريكي', 'US dollar'], unit: ['جنيه للدولار', 'EGP per dollar'], price: 50, prev: 49.92, at: ['النهارده 2:00 م', 'Today, 2:00 PM'], st: 'ok', h: [47.6, 47.8, 48, 48.1, 48.4, 48.2, 48.7, 49, 49.2, 49.5, 49.8, 50] },
+  // Shows what a provider outage looks like: the last known price, its age, and no pretence of being current.
+  { id: 'eur', group: 'fx', ccy: 'EUR', n: ['يورو', 'Euro'], unit: ['جنيه لليورو', 'EGP per euro'], price: 54.2, prev: 54.05, at: ['إمبارح 5:00 م', 'Yesterday, 5:00 PM'], st: 'old', h: [50.1, 50.4, 50.9, 51.2, 51.8, 51.5, 52.3, 52.6, 53.1, 53.4, 53.9, 54.2] },
+];
+
+if (typeof module !== 'undefined') module.exports = { sampleData, sampleSnapshots, TODAY, MARKET };

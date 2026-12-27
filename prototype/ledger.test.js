@@ -1,6 +1,6 @@
 // Run with: node --test
 const test = require('node:test'), assert = require('node:assert/strict');
-const { calculate } = require('./ledger.js'), { sampleData, LAST_SNAPSHOT } = require('./sample.js');
+const { calculate, snapshot, explain } = require('./ledger.js'), { sampleData, sampleSnapshots, TODAY, MARKET } = require('./sample.js');
 
 const base = () => ({
   assets: [
@@ -16,7 +16,6 @@ const cash = { type: 'deposit', a: 'bank', amt: 100000 };
 test('sample data adds up to the figures on the overview', () => {
   const r = calculate(sampleData());
   assert.deepEqual([r.totalAssets, r.totalDebts, r.netWorth, r.added['2026-12'], r.problems.length], [5100000, 750000, 4350000, 60000, 0]);
-  assert.equal(r.netWorth - LAST_SNAPSHOT.netWorth, 135000);
 });
 test('average cost includes buying fees and a sale leaves it unchanged', () => {
   const r = run(cash, { type: 'buy', a: 'gold', qty: 10, amt: 40000, fee: 100, acct: 'bank' }, { type: 'buy', a: 'gold', qty: 10, amt: 45900, acct: 'bank' }, { type: 'sell', a: 'gold', qty: 5, amt: 25000, fee: 50, acct: 'bank' });
@@ -58,3 +57,22 @@ test('selling, spending or repaying more than there is gets reported', () => {
   assert.equal(run({ type: 'borrow', debt: 'loan', amt: 100 }, { type: 'repay', debt: 'loan', amt: 101 }).problems.length, 1);
 });
 test('deleted entries stay in the history but not in the totals', () => assert.equal(run(cash, { ...cash, del: '2026-12-02' }).netWorth, 100000));
+test('every period of the sample adds up, and category gains explain all of the market change', () => {
+  const data = sampleData(), r = calculate(data), now = snapshot(data, TODAY);
+  assert.equal(now.netWorth, r.netWorth);
+  for (const s of sampleSnapshots(snapshot).filter(Boolean)) {
+    const added = Object.entries(r.added).filter(([m]) => m > s.date.slice(0, 7)).reduce((t, [, v]) => t + v, 0), e = explain(s, now, added);
+    assert.equal(s.netWorth + e.added + e.market, now.netWorth); assert.ok(Math.abs(e.rest) <= 5, `${s.date} ${e.rest}`);
+  }
+});
+test('money moved between categories is not a gain for either one', () => {
+  const d = base(); d.tx = [{ id: 'a', no: 1, d: '2026-11-01', ...cash }];
+  const from = snapshot(d, '2026-11-30');
+  d.tx.push({ id: 'b', no: 2, d: '2026-12-01', type: 'buy', a: 'gold', qty: 10, amt: 50000, acct: 'bank' });
+  const e = explain(from, snapshot(d, '2026-12-31'), 0);
+  assert.deepEqual(e.cats.map(c => c.gain), [0, 0]); assert.equal(e.market, 0);
+});
+test('sample market prices match the prices used to value sample assets', () => {
+  const price = id => MARKET.find(m => m.id === id).price, asset = id => sampleData().assets.find(a => a.id === id).price;
+  assert.deepEqual([price('gold21'), price('silver999'), price('usd')], [asset('gold-bars'), asset('silver-bars'), asset('dollars')]);
+});

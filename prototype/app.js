@@ -5,14 +5,22 @@ const $ = q => document.querySelector(q);
 const STORE = 'mahfazty-prototype-1';
 let l = 0, cat = 'all', sort = 'value', q = '';
 let txq = '', txType = 'all', txCat = 'all', txWhen = 'all', txFrom = '', txTo = '', txDeleted = false;
+const SNAPSHOTS = sampleSnapshots(snapshot);
 let data = sampleData(), R = calculate(data), charts = [];
+
+// What net worth would be from January on if only money added had changed it.
+const MONEY_IN = SNAPSHOTS.map((_, i) => SNAPSHOTS[0].netWorth + Object.entries(calculate(sampleData()).added).filter(([m]) => m > '2026-01' && m <= `2026-${String(i + 1).padStart(2, '0')}`).reduce((s, [, v]) => s + v, 0));
 
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage[k] = v; return true; } catch { return false; } };
 try {
   l = +localStorage.lang || 0;
   if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;
   const saved = JSON.parse(localStorage[STORE] || 'null');
-  if (saved?.version === 1) { data = saved; R = calculate(data); }
+  if (saved?.version === 1) {
+    data = saved;
+    // Earlier copies of the sample dated the car loan inside the charted year.
+    for (const x of data.tx) if (x.sample && x.debt === 'car-loan' && x.d === '2026-02-03') x.d = '2025-10-03';
+    R = calculate(data); }
 } catch { data = sampleData(); R = calculate(data); }
 
 const t = p => p[l];
@@ -79,11 +87,12 @@ let timer;
 function say(text) { const o = $('.toast'); o.textContent = text; o.hidden = false; clearTimeout(timer); timer = setTimeout(() => o.hidden = true, 4000); }
 
 // ---- Charts -----------------------------------------------------------
-const plot = (series, label) => { charts.push(series); return `<div class="plot" data-k="${charts.length - 1}"><svg role="img" aria-label="${label}"></svg><div class="tip" hidden></div></div><div class="mon">${[0, 3, 6, 11].map(m => `<span>${l ? MONTHS[1][m].slice(0, 3) : MONTHS[0][m]}</span>`).join('')}</div>`; };
+const plot = (series, label, from = 0) => { series.from = from; const n = series[0].d.length, ticks = n < 5 ? [...Array(n).keys()] : [0, Math.round((n - 1) / 3), Math.round((n - 1) * 2 / 3), n - 1];
+  charts.push(series); return `<div class="plot" data-k="${charts.length - 1}"><svg role="img" aria-label="${label}"></svg><div class="tip" hidden></div></div><div class="mon">${ticks.map(i => i + from).map(m => `<span>${l ? MONTHS[1][m].slice(0, 3) : MONTHS[0][m]}</span>`).join('')}</div>`; };
 function draw(e) {
   const S = charts[e.dataset.k], w = e.clientWidth, h = 190, all = S.flatMap(s => s.d).filter(x => x !== null);
   const lo = Math.min(...all), hi = Math.max(...all), p = (hi - lo || Math.abs(hi) || 1) * .12, a = lo - p, b = hi + p;
-  const X = i => i / 11 * (w - 8) + 4, Y = v => h - 14 - (v - a) / (b - a) * (h - 34);
+  const last = S[0].d.length - 1, X = i => i / last * (w - 8) + 4, Y = v => h - 14 - (v - a) / (b - a) * (h - 34);
   const lab = v => (v < 0 ? '−' : '') + (Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + 'M' : fmt(v, Math.abs(v) < 100 ? 1 : 0));
   let o = [hi, (hi + lo) / 2, lo].map((v, k) => `<path d="M0 ${Y(v)}H${w}" stroke="var(--border)"/><text x="2" y="${Y(v) + (k === 2 ? 16 : -5)}" font-size="13" fill="var(--text-muted)">${lab(v)}</text>`).join('');
   for (const s of S) {
@@ -99,9 +108,9 @@ function draw(e) {
   e.firstChild.innerHTML = o + '<path class="x" stroke="var(--border-strong)"/>';
   const tip = e.lastChild;
   e.onpointermove = ev => {
-    const r = e.getBoundingClientRect(), i = Math.max(0, Math.min(11, Math.round((ev.clientX - r.left) / r.width * 11))), v = S[0].d[i];
+    const r = e.getBoundingClientRect(), i = Math.max(0, Math.min(last, Math.round((ev.clientX - r.left) / r.width * last))), v = S[0].d[i];
     e.querySelector('.x').setAttribute('d', `M${X(i)} 0V${h}`); tip.hidden = false; tip.dir = l ? 'ltr' : 'rtl';
-    tip.textContent = MONTHS[l][i] + ': ' + (v === null ? t(['مفيش لقطة', 'no snapshot']) : fmt(v, v < 100 ? 2 : 0));
+    tip.textContent = MONTHS[l][i + S.from] + ': ' + (v === null ? t(['مفيش لقطة', 'no snapshot']) : fmt(v, v < 100 ? 2 : 0));
     tip.style.left = Math.max(0, Math.min(w - tip.offsetWidth, X(i) - tip.offsetWidth / 2)) + 'px';
   };
   e.onpointerleave = () => { tip.hidden = true; e.querySelector('.x').removeAttribute('d'); };
@@ -140,17 +149,17 @@ const txOf = id => newest(data.tx.filter(x => !x.del && [x.a, x.acct, x.to].incl
 const views = {};
 
 views.overview = () => {
-  const change = R.netWorth - LAST_SNAPSHOT.netWorth, month = TODAY.slice(0, 7), added = R.added[month] || 0;
+  const before = SNAPSHOTS[10], change = R.netWorth - before.netWorth, month = TODAY.slice(0, 7), added = R.added[month] || 0;
   // Entries dated before the last snapshot change today's total, but they are neither money added this month nor market movement.
-  const late = calculate(data, LAST_SNAPSHOT.date).netWorth - calculate(sampleData(), LAST_SNAPSHOT.date).netWorth;
+  const late = lateFor(10);
   const market = change - added - late;
   const review = held().filter(a => statusOf(a) === 'old' || (statusOf(a) === 'est' && daysAgo(pos(a).priceDate) > 180));
   return `<div class="hero"><div><h1 style="font:400 16px/1.6 Cairo,sans-serif">${t(['صافي ثروتك', 'Net worth'])}</h1><div class="big">${num(neg(R.netWorth))} <small>${cur()}</small></div>
-<p>${gain(change, LAST_SNAPSHOT.netWorth)} ${t(['الشهر ده', 'this month'])}</p>
+<p>${gain(change, before.netWorth)} ${t(['الشهر ده', 'this month'])}</p>
 <p class="s">${num(sg(added))} ${t(['فلوس أضفتها أو سحبتها', 'you added or took out'])}${t(['، ', ', '])}${num(sg(market))} ${t(['من السوق والأرباح', 'from the market and income'])}${late ? `${t(['، ', ', '])}${num(sg(late))} ${t(['من معاملات بتاريخ أقدم', 'from entries with earlier dates'])}` : ''}</p></div>
 <div class="tot"><div class="s">${t(['إجمالي أصولك', 'Total assets'])}<b>${num(money(R.totalAssets))}</b></div><div class="s">${t(['إجمالي التزاماتك', 'Total liabilities'])}<b>${num(neg(-R.totalDebts))}</b></div></div></div>
 <div class="under">${link('new-transaction', t(['سجّل معاملة', 'Record a transaction']))}${link('add-asset', t(['أضف أصل', 'Add an asset']), 'btn')}</div>
-<div class="cards"><section class="card"><h2>${t(['صافي ثروتك خلال 12 شهر', 'Net worth over 12 months'])}</h2>${plot([{ d: [...SNAPSHOTS, R.netWorth], c: 'var(--chart-net-worth)', w: 3 }, { d: [...MONEY_IN, MONEY_IN[10] + added], c: 'var(--text-muted)', w: 1.5 }], t(['من 3,620,000 إلى ', 'From 3,620,000 to ']) + money(R.netWorth))}<div class="key s"><span style="--c:var(--chart-net-worth)">${t(['صافي ثروتك', 'Net worth'])}</span><span style="--c:var(--text-muted)">${t(['الفلوس اللي أضفتها', 'Money you put in'])}</span></div><p class="s">${t(['المتقطع: مفيش لقطة لمايو', 'Dashed: no May snapshot'])}</p></section>
+<div class="cards"><section class="card"><h2>${t(['صافي ثروتك خلال 12 شهر', 'Net worth over 12 months'])}</h2>${plot([{ d: [...SNAPSHOTS.map(s => s && s.netWorth), R.netWorth], c: 'var(--chart-net-worth)', w: 3 }, { d: [...MONEY_IN, MONEY_IN[10] + added], c: 'var(--text-muted)', w: 1.5 }], `${t(['من ', 'From '])}${money(SNAPSHOTS[0].netWorth)} ${t(['إلى', 'to'])} ${money(R.netWorth)}`)}<div class="key s"><span style="--c:var(--chart-net-worth)">${t(['صافي ثروتك', 'Net worth'])}</span><span style="--c:var(--text-muted)">${t(['الفلوس اللي أضفتها', 'Money you put in'])}</span></div><p class="s">${t(['المتقطع: مفيش لقطة لمايو', 'Dashed: no May snapshot'])}. <a href="#analytics" style="text-decoration:underline">${t(['شوف التحليلات', 'See analytics'])}</a></p></section>
 <section class="card"><h2>${t(['توزيع أصولك', 'What you own'])}</h2>${allocation()}${cats().map(c => `<div class="row">${dot(c.k)}<span>${t(c.n)} ${c.k === 're' ? chip('est') : ''}</span><b>${Math.round(c.v / R.totalAssets * 100)}%</b><span class="v">${fmt(c.v)}</span></div>`).join('')}</section>
 <section class="card"><h2>${t(['محتاج مراجعتك', 'Worth reviewing'])}</h2>${review.map(a => `<a class="item" href="#price-${a.id}"><b>${t(['حدّث سعر ', 'Update the price of '])}${esc(t(a.n))}</b><span></span><span class="s">${t(['آخر سعر ', 'Last priced '])}${date(pos(a).priceDate)}</span></a>`).join('') || `<p class="s">${t(['كل الأسعار متراجعة. مفيش حاجة مطلوبة منك.', 'All prices are up to date. Nothing to do.'])}</p>`}</section>
 <section class="card"><div class="ghead"><h2>${t(['آخر المعاملات', 'Recent transactions'])}</h2><a class="back" href="#transactions">${t(['كل المعاملات', 'See all'])}</a></div>${newest(data.tx.filter(x => !x.del)).slice(0, 3).map(x => txRow(x)).join('')}</section></div>${footer()}`;
@@ -247,10 +256,10 @@ const problemText = p => p.debt
   ? t([`مش هينفع، لأن سداد «${t(debtOf(p.debt).n)}» يوم ${date(p.tx.d)} هيبقى أكبر من المتبقي.`, `This can’t be saved: the ${date(p.tx.d)} repayment on “${t(debtOf(p.debt).n)}” would be more than what is owed.`])
   : t([`مش هينفع، لأن «${t(asset(p.asset).n)}» مش هيكفي معاملة يوم ${date(p.tx.d)}.`, `This can’t be saved: “${t(asset(p.asset).n)}” would not cover the ${date(p.tx.d)} transaction.`]);
 
-views.soon = () => nothing(t(['الشاشة دي لسه جاية', 'This screen is coming next']), t(['الجاهز دلوقتي: نظرة عامة، والأصول، والمعاملات.', 'Ready now: the overview, assets and transactions.']));
+views.soon = () => nothing(t(['الشاشة دي لسه جاية', 'This screen is coming next']), t(['الجاهز دلوقتي: نظرة عامة، والأصول، والمعاملات، والأسواق، والتحليلات.', 'Ready now: the overview, assets, transactions, markets and analytics.']));
 
 // ---- Navigation and events --------------------------------------------
-const NAV = [['overview', ['نظرة عامة', 'Overview']], ['assets', ['الأصول', 'Assets']], ['transactions', ['المعاملات', 'Transactions']], ['markets', ['الأسواق', 'Markets']], ['assistant', ['المساعد', 'Assistant']], ['preferences', ['الإعدادات', 'Settings']]];
+const NAV = [['overview', ['نظرة عامة', 'Overview']], ['assets', ['الأصول', 'Assets']], ['transactions', ['المعاملات', 'Transactions']], ['markets', ['الأسواق', 'Markets']], ['analytics', ['التحليلات', 'Analytics']], ['assistant', ['المساعد', 'Assistant']], ['preferences', ['الإعدادات', 'Settings']]];
 const dark = () => getComputedStyle(document.documentElement).colorScheme === 'dark';
 const drawCharts = () => document.querySelectorAll('.plot').forEach(draw);
 
@@ -259,10 +268,11 @@ function route() {
   const h = location.hash.slice(1) || 'overview', m = p => h.startsWith(p) && h.slice(p.length);
   if (m('asset-')) return ['asset', m('asset-'), 'assets'];
   if (m('tx-')) return ['tx', m('tx-'), 'transactions'];
+  if (m('market-')) return ['market', m('market-'), 'markets'];
   if (h === 'add-asset') return ['pickAsset', '', 'assets'];
   if (m('add-asset-')) return ['addAsset', m('add-asset-'), 'assets'];
   if (h.startsWith('new-') || h.startsWith('edit-') || h.startsWith('price-') || h.startsWith('balance-')) return ['record', h, h.startsWith('price-') || h.startsWith('balance-') ? 'assets' : 'transactions'];
-  return views[h] && ['overview', 'assets', 'transactions'].includes(h) ? [h, '', h] : ['soon', '', h];
+  return views[h] && ['overview', 'assets', 'transactions', 'markets', 'analytics'].includes(h) ? [h, '', h] : ['soon', '', h];
 }
 function render() {
   const [view, arg, section] = route();
@@ -304,7 +314,7 @@ function start() {
     if (id === 'txfrom') { txFrom = v; $('#list').innerHTML = txList(); }
     if (id === 'txto') { txTo = v; $('#list').innerHTML = txList(); }
   });
-  wireForms();
+  wireForms(); wireInsights();
   addEventListener('hashchange', () => { armed = null; form = null; render(); scrollTo(0, 0); $('#view').focus({ preventScroll: true }); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', render);
   let w = innerWidth; addEventListener('resize', () => { if (w !== innerWidth) { w = innerWidth; drawCharts(); } });
