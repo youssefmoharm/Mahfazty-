@@ -125,7 +125,8 @@ function assetPreview(c) {
   const q0 = r.a.u === 'own' ? amount(r.x.qty * 100) + '%' : amount(r.x.qty);
   return `<div class="s">${t(r.a.u === 'own' ? ['قيمة نصيبك', 'Value of your share'] : ['القيمة دلوقتي', 'Value now'])}</div><div class="big" style="font-size:28px">${num(fmt(v))} <small>${cur()}</small></div>${pound ? '' : `<p class="s">${num(`${q0} × ${money(price)}`)}${r.a.auto ? ` ${t(['بسعر تجريبي، مش سعر السوق الحقيقي', 'at a sample price, not the real market price'])}` : ''}</p>`}${effect(n, r.x.cost ? line(['المكسب أو الخسارة', 'Gain or loss'], gain(v - r.x.cost, r.x.cost)) : '')}`;
 }
-views.addAsset = c => {
+views.addAsset = c => pounds(() => addAssetView(c), true);
+const addAssetView = c => {
   if (!CATS[c]) return views.pickAsset();
   form ??= { kind: 'asset', c, v: { purity: c === 'silver' ? '999' : '21', shape: 'bars', ccy: 'EGP', kindOf: 'home', own: '100' } };
   return `<a class="back" href="#add-asset">${t(['غيّر النوع', 'Change type'])}</a><h1 style="margin-bottom:20px">${t(['أضف: ', 'Add: '])}${t(CATS[c][1])}</h1><form novalidate><div class="fields two">${ADD[c]()}</div><div style="margin-top:16px">${moreAsset(c)}</div><div class="preview" aria-live="polite">${assetPreview(c)}</div>${actions(t(['أضف الأصل', 'Add asset']), 'assets')}</form>`;
@@ -234,7 +235,8 @@ function recordPreview() {
   return effect(result, more) + say0 + (twin ? `<div class="note warn"><span>${t(['فيه معاملة زي دي بالظبط في نفس اليوم. اتأكد إنها مش متكررة.', 'An identical transaction exists on the same day. Check it isn’t a duplicate.'])}</span></div>` : '');
 }
 
-views.record = h => {
+views.record = h => pounds(() => recordView(h), true);
+const recordView = h => {
   if (!form) form = openRecord(h);
   if (!form) return views.transactions();
   if (form.kind === 'balance') return balanceView();
@@ -281,7 +283,8 @@ const balanceView = () => `<a class="back" href="#asset-${form.a}">${t(['رجو�
 
 // ---- Events -----------------------------------------------------------
 const read = () => form.kind === 'asset' ? readAsset(form.c) : form.kind === 'balance' ? readBalance() : readRecord();
-const preview = () => form.kind === 'asset' ? assetPreview(form.c) : form.kind === 'balance' ? balancePreview() : recordPreview();
+const preview = () => pounds(previewInPounds, true);
+const previewInPounds = () => form.kind === 'asset' ? assetPreview(form.c) : form.kind === 'balance' ? balancePreview() : recordPreview();
 const redraw = focus => { form.open = !!$('details.more')?.open; refocus(focus); };
 
 function wireForms() {
@@ -306,7 +309,7 @@ function wireForms() {
   });
   view.addEventListener('submit', e => {
     e.preventDefault(); if (!form) return;
-    const r = read();
+    const r = pounds(read, true);
     if (!r.ok) {
       form.errors = r.errors; form.open = true; const hidden = ['cost', 'bought', 'own'].some(k => r.errors[k]);
       render(); if (hidden && $('details.more')) $('details.more').open = true;

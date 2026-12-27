@@ -1,15 +1,17 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نموذج محفظتى</title>
-<meta name="claude:search" content="A clickable prototype of the Mahfazty wealth app with sample data. It has an overview, a list of assets with filters and search, liabilities, a detail page for each asset, sample market prices and analytics, in Arabic and English, light and dark, in deep green and gold. You can add assets and record transactions, and the totals recalculate.">
+<meta name="claude:search" content="A clickable prototype of the Mahfazty wealth app with sample data. It has an overview, a list of assets with filters and search, liabilities, a detail page for each asset, sample market prices, analytics, a demo assistant that answers from the page's own calculations, and settings, in Arabic and English, light and dark, in deep green and gold. You can add assets and record transactions, and the totals recalculate.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600&family=Cairo:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="app.css"></head><body>
-<div class="app"><nav class="side" aria-label="main"></nav><main class="main"><div class="top"><span class="logo"></span><div class="tools"><button class="btn t" id="lang"></button><button class="btn t" id="theme"></button></div></div><div id="view" tabindex="-1" style="outline:0"></div></main></div><nav class="tabs" aria-label="sections"></nav><div class="toast" role="status" hidden></div>
+<div class="app"><nav class="side" aria-label="main"></nav><main class="main"><div class="top"><span class="logo"></span><div class="tools"><span class="extra"></span><button class="btn t" id="lang"></button><button class="btn t" id="theme"></button></div></div><div id="view" tabindex="-1" style="outline:0"></div></main></div><nav class="tabs" aria-label="sections"></nav><div class="toast" role="status" hidden></div>
 <script src="ledger.js"></script>
 <script src="sample.js"></script>
 <script src="app.js"></script>
 <script src="forms.js"></script>
 <script src="insights.js"></script>
+<script src="assistant.js"></script>
+<script src="preferences.js"></script>
 <script>start()</script>
 </body></html>
