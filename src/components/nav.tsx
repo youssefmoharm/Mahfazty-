@@ -1,28 +1,58 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useRef } from 'react';
 import { tr, type Lang, type Pair } from '@/lib/i18n';
+import { Icon, type IconName } from './icons';
 
-const solid = (d: string) => <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d={d} /></svg>;
-const ITEMS: [string, Pair, React.ReactNode][] = [
-  ['/overview', ['نظرة عامة', 'Overview'], solid('M11.3 3.3a1 1 0 0 1 1.4 0l8.6 8.2c.5.5.2 1.3-.5 1.3H19V19a2 2 0 0 1-2 2h-3v-5h-4v5H7a2 2 0 0 1-2-2v-6.2H3.2c-.7 0-1-.8-.5-1.3z')],
-  ['/assets', ['الأصول', 'Assets'], solid('M11 3.1V13h9.9A9 9 0 1 1 11 3.1zM13.5 2.5a8.5 8.5 0 0 1 8 8h-8z')],
-  ['/transactions', ['المعاملات', 'Transactions'], solid('M4 7h11V4l5.5 4.5L15 13v-3H4zM20 17H9v3l-5.5-4.5L9 11v3h11z')],
-  ['/markets', ['الأسواق', 'Markets'], solid('M3.300 16.300 9 10.600l4 4L18.600 9H15V6.500h8v8h-2.500v-3.700L13 18.200l-4-4-3.900 3.900z')],
-  ['/analytics', ['التحليلات', 'Analytics'], solid('M4 13h4v7H4zM10 8.500h4V20h-4zM16 4h4v16h-4z')],
-  ['/tools', ['الأدوات', 'Tools'], solid('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.500 12.500l4 4-4 4-4-4z')],
-  ['/settings', ['الإعدادات', 'Settings'], <svg key="s" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>],
-];
-const TABS = ['/overview', '/assets', '/transactions', '/markets', '/tools'];
+const ITEMS: Record<string, [Pair, IconName]> = {
+  '/overview': [['نظرة عامة', 'Overview'], 'home'], '/assets': [['الأصول', 'Assets'], 'assets'], '/transactions': [['المعاملات', 'Transactions'], 'moves'], '/markets': [['الأسواق', 'Markets'], 'markets'],
+  '/analytics': [['التحليلات', 'Analytics'], 'analytics'], '/assistant': [['المساعد', 'Assistant'], 'chat'], '/tools': [['الأدوات', 'Tools'], 'tools'], '/settings': [['الإعدادات', 'Settings'], 'settings'],
+};
+const MENU: [Pair | null, string[]][] = [[['محفظتك', 'Your portfolio'], ['/overview', '/assets', '/transactions']], [['تابع وافهم', 'Follow and understand'], ['/markets', '/analytics']], [['يساعدك', 'Helpers'], ['/assistant', '/tools']], [null, ['/settings']]];
+const MORE = ['/transactions', '/markets', '/analytics', '/settings'];
 /** Pages reached from the tools page. */
-const INSIDE: Record<string, string[]> = { '/tools': ['/zakat', '/goals', '/inflation', '/report', '/assistant', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy'] };
-/** The side menu shows everything. The bar on a phone has room for five: analytics open from the tools page, and settings sit at the top. */
-export function Nav({ lang, tabs }: { lang: Lang; tabs?: boolean }) {
+const INSIDE = ['/zakat', '/goals', '/inflation', '/report', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy'];
+const opens = (path: string, href: string, phone?: boolean) => [href, ...(href === '/tools' ? [...INSIDE, ...(phone ? MORE : [])] : [])].some(h => path === h || path.startsWith(`${h}/`));
+
+function Item({ href, lang, path, phone }: { href: string; lang: Lang; path: string; phone?: boolean }) {
+  const [name, icon] = ITEMS[href]!, t = tr(lang);
+  return <Link href={href} aria-current={opens(path, href, phone) ? 'page' : undefined}><Icon n={icon} /><span>{phone && href === '/tools' ? t(['المزيد', 'More']) : t(name)}</span></Link>;
+}
+/** The side menu on a computer: everything, in groups. */
+export function SideNav({ lang }: { lang: Lang }) {
   const path = usePathname(), t = tr(lang);
-  return <>{(tabs ? ITEMS.filter(i => TABS.includes(i[0])) : ITEMS).map(([href, name, icon]) => <Link key={href} href={href} aria-current={[href, ...(INSIDE[href] ?? []), ...(tabs && href === '/tools' ? ['/analytics'] : [])].some(h => path.startsWith(h)) ? 'page' : undefined}>{icon}{t(name)}</Link>)}</>;
+  return <><AddMenu lang={lang} />{MENU.map(([group, list]) => <div className={group ? 'navgroup' : 'navgroup last'} key={list[0]}>{group ? <p>{t(group)}</p> : null}{list.map(href => <Item key={href} {...{ href, lang, path }} />)}</div>)}</>;
+}
+/** The bar on a phone: two pages, the add button, and two more. Everything else opens from the last one. */
+export function TabBar({ lang }: { lang: Lang }) {
+  const path = usePathname(), item = (href: string) => <Item {...{ href, lang, path }} phone />;
+  return <>{item('/overview')}{item('/assets')}<AddMenu lang={lang} round />{item('/assistant')}{item('/tools')}</>;
+}
+/** The pages the phone's bar has no room for, at the top of the tools page. */
+export function MorePages({ lang }: { lang: Lang }) {
+  const path = usePathname();
+  return <nav className="morepages" aria-label={tr(lang)(['باقي الصفحات', 'More pages'])}>{MORE.map(href => <Item key={href} {...{ href, lang, path }} />)}</nav>;
 }
 export function TopLinks({ lang, alerts }: { lang: Lang; alerts: number }) {
-  const path = usePathname(), t = tr(lang), [settings, , icon] = ITEMS.find(i => i[0] === '/settings')!, here = (h: string) => (path.startsWith(h) ? 'page' : undefined);
-  return <><Link className="btn t round" href="/alerts" aria-current={here('/alerts')} aria-label={alerts ? t([`التنبيهات: ${alerts}`, `Alerts: ${alerts}`]) : t(['التنبيهات', 'Alerts'])}>{solid('M12 2.500a6.500 6.500 0 0 0-6.500 6.500v4.200L3.700 16.700c-.4.700.1 1.300.8 1.300h15c.7 0 1.200-.7.800-1.300l-1.800-3.500V9A6.500 6.500 0 0 0 12 2.500zM9.500 19.500a2.500 2.500 0 0 0 5 0z')}{alerts ? <span className="badge" aria-hidden="true">{alerts}</span> : null}</Link>
-    <span className="extra"><Link className="btn t" href={settings} aria-current={here(settings)} aria-label={t(['الإعدادات', 'Settings'])}>{icon}</Link></span></>;
+  const path = usePathname(), t = tr(lang), here = (h: string) => (path.startsWith(h) ? 'page' : undefined);
+  return <><Link className="iconbtn" href="/alerts" aria-current={here('/alerts')} aria-label={alerts ? t([`التنبيهات: ${alerts}`, `Alerts: ${alerts}`]) : t(['التنبيهات', 'Alerts'])}><Icon n="bell" />{alerts ? <span className="badge" aria-hidden="true">{alerts}</span> : null}</Link>
+    <Link className="iconbtn phone" href="/settings" aria-current={here('/settings')} aria-label={t(['الإعدادات', 'Settings'])}><Icon n="settings" /></Link></>;
+}
+
+const ADD: [string, IconName, Pair, Pair][] = [
+  ['/quick', 'quick', ['إدخال سريع', 'Fast entry'], ['اكتب أو قول اللي حصل في جملة', 'Type or say it in one sentence']],
+  ['/assets/new', 'assets', ['أصل جديد', 'New asset'], ['دهب، نقد، شهادة، عقار، أسهم…', 'Gold, cash, certificate, property, shares…']],
+  ['/transactions/new', 'moves', ['معاملة', 'Transaction'], ['شرا، بيع، إيداع، سحب أو تحويل', 'Buy, sell, deposit, withdraw or transfer']],
+  ['/transactions/new?type=borrow', 'debt', ['التزام عليك', 'Liability'], ['قرض أو قسط أو دين', 'A loan, installments or a debt']],
+  ['/import', 'import', ['من ملف Excel', 'From an Excel file'], ['كل أصولك مرة واحدة', 'All your assets at once']],
+];
+/** The one place to record anything, open from every page. */
+function AddMenu({ lang, round }: { lang: Lang; round?: boolean }) {
+  const t = tr(lang), box = useRef<HTMLDialogElement>(null), close = () => box.current!.close(), name = t(['إضافة', 'Add']);
+  return <><button type="button" className={round ? 'addround' : 'btn p addbtn'} aria-haspopup="dialog" aria-label={round ? name : undefined} onClick={() => box.current!.showModal()}><Icon n="plus" size={round ? 26 : 20} />{round ? null : name}</button>
+    <dialog ref={box} className="ask sheet" aria-label={t(['عايز تسجّل إيه؟', 'What do you want to record?'])} onClick={e => { if (e.target === e.currentTarget) close(); }}>
+      <div className="sheetbody"><div className="ghead"><h2>{t(['عايز تسجّل إيه؟', 'What do you want to record?'])}</h2><button type="button" className="iconbtn" aria-label={t(['اقفل', 'Close'])} onClick={close}><Icon n="close" /></button></div>
+        {ADD.map(([href, icon, title, text]) => <Link key={href} className="line" href={href} onClick={close}><span className="tile"><Icon n={icon} /></span><span><b>{t(title)}</b><span className="s">{t(text)}</span></span><Icon n="chevron" size={18} /></Link>)}</div>
+    </dialog></>;
 }
