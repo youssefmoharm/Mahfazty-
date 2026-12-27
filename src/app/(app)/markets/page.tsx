@@ -16,8 +16,10 @@ export default async function Markets() {
   const book = await openBook(), { market, totals, f, view, today } = book, { t } = f, before = await asJob(loadBefore);
   const typed = totals.holdings.filter(h => h.source === 'entered' && h.position.quantity.gt(0)), metals = METALS.filter(([s]) => market[s]), money = CURRENCIES.filter((c): c is Exclude<typeof c, 'EGP'> => c !== 'EGP' && !!market[c]);
   const from = (list: MarketSymbol[]) => [...new Set(list.map(s => market[s]!.source))].map((n, i) => <span key={n}>{i ? t(['، ', ', ']) : ''}<SourceLink name={n} /></span>);
+  // Says what really happens: without the hourly currency source, only the daily one is left.
+  const hourly = market.USD?.source === 'exchangerate.fun';
   return <>
-    <div className="hero"><div><h1>{t(['الأسواق', 'Markets'])}</h1><p className="s">{t(['الأسعار بالجنيه، وبتتحدّث لوحدها كل ساعة تقريبًا. الفضة بتتحدّث مرة في اليوم. التغيير مقارنة بحوالي يوم قبلها.', 'Prices in pounds, updated by themselves about every hour. Silver updates once a day. Changes compare with about a day earlier.'])}</p></div></div>
+    <div className="hero"><div><h1>{t(['الأسواق', 'Markets'])}</h1><p className="s">{hourly ? t(['الأسعار بالجنيه، وبتتحدّث لوحدها كل ساعة تقريبًا. الفضة بتتحدّث مرة في اليوم.', 'Prices in pounds, updated by themselves about every hour. Silver updates once a day.']) : t(['الأسعار بالجنيه وبتتحدّث لوحدها: الدهب كل ساعة تقريبًا، والعملات والفضة مرة في اليوم.', 'Prices in pounds that update by themselves: gold about every hour, currencies and silver once a day.'])} {t(['التغيير مقارنة بحوالي يوم قبلها.', 'Changes compare with about a day earlier.'])}</p></div></div>
     <div className="cards">
       <section className="card"><h2>{t(['الدهب والفضة، سعر الجرام', 'Gold and silver, per gram'])}</h2>{metals.length ? metals.map(([s, fineness, name]) => <MarketRow key={fineness} symbol={s} name={name} fineness={fineness} m={market[s]!} before={before[s]} f={f} />) : <p className="s">{t(['لسه مفيش أسعار محفوظة.', 'No prices are stored yet.'])}</p>}
         {market.gold && goldClosed() ? <div className="note"><span>{t(['سوق الدهب العالمي مقفول لحد بليل يوم الحد، فالسعر ده آخر سعر قبل القفل.', 'The world gold market is closed until Sunday night, so this is the last price before it closed.'])}</span></div> : null}
