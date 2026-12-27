@@ -1,5 +1,6 @@
 // What people do once they are inside. Prices in these journeys: gold 6,000 a pure gram, dollar 50, euro 55.
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 
 export default async function journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main }) {
   const { page } = a, form = page.locator('main form').last();
@@ -142,6 +143,8 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
     const box = page.locator('.pickrow input[type=checkbox]:checked').first(), id = await box.getAttribute('value'); await box.uncheck(); await page.getByRole('button', { name: 'احفظ واحسب' }).click(); await page.locator(`input[name=own-${id}]`).waitFor({ state: 'attached' }); assert.equal(await page.locator(`input[value="${id}"][name=pick]`).isChecked(), false); await page.locator(`input[value="${id}"][name=pick]`).check(); await page.getByRole('button', { name: 'احفظ واحسب' }).click(); await page.locator(`input[name=own-${id}]`).waitFor({ state: 'detached' });
     await page.goto('/goals'); await page.getByRole('link', { name: 'أضف هدف' }).click(); await page.waitForURL('**/goals/new'); await save(); await page.locator('.err').first().waitFor(); await fill({ name: 'عربية', target: '10000000' }); await page.fill('#f-dueOn', day(365)); await page.locator('.pickrow input').first().check(); await save(); await page.waitForURL('**/goals'); await has(page, 'عربية', '10,000,000', 'محتاج توفّر في الشهر');
     await everywhere([['goals', '/goals'], ['zakat2', '/zakat']]);
+    await everywhere([['report', '/report']]); for (const lang of ['ar', 'en']) { const r = await page.request.get(`/api/report?month=${day(0).slice(0, 7)}&lang=${lang}`); assert.equal(r.headers()['content-type'], 'application/pdf'); const file = await r.body(); assert.equal(file.subarray(0, 5).toString(), '%PDF-'); if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/report-${lang}.pdf`, file); }
+    assert.equal((await page.request.get('/api/report?month=2020-01')).status(), 404);
     await page.goto('/goals'); await page.getByRole('link', { name: 'عدّل عربية' }).click(); await page.waitForURL(/goals\/[0-9a-f-]{36}/); await page.waitForSelector('#f-target'); await fill({ target: '1' }); await save(); await page.getByText('مبروك').waitFor(); await page.getByRole('link', { name: 'عدّل عربية' }).click(); await page.getByRole('button', { name: 'امسح الهدف' }).click(); await page.getByRole('button', { name: 'أكّد المسح' }).click(); await page.getByText('لسه مفيش أهداف').waitFor();
   });
   await step('one asset can be cleared from its own page, and what it was linked to keeps its value', async () => {

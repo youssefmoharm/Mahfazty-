@@ -8,9 +8,9 @@ const headers = [
 ];
 const config: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ['pg'],
+  serverExternalPackages: ['pg', 'pdfkit'],
   // The weekly restore rehearsal builds its empty database from these.
-  outputFileTracingIncludes: { '/api/cron/backup': ['./db/migrations/*.sql'] },
+  outputFileTracingIncludes: { '/api/cron/backup': ['./db/migrations/*.sql'], '/api/report': ['./src/assets/report/*', './node_modules/pdfkit/js/data/*'] },
   headers: async () => [{ source: '/(.*)', headers }],
 };
 export default config;
