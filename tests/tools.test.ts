@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { progress, shared, type Goal } from '@/lib/goals';
-import { calculate } from '@/lib/ledger';
+import { FOLLOW, alertName, isReached, priceMail, priceNow, reachedAlerts, type PriceAlert } from '@/lib/price-alerts';
+import { D, calculate } from '@/lib/ledger';
 import type { Asset, Portfolio } from '@/lib/types';
 import { DEFAULTS, zakat, type ZakatRules } from '@/lib/zakat';
 import { MARKET, book, type Short } from './build';
@@ -49,4 +50,15 @@ describe('goals', () => {
   test('say when the date has passed and when the goal is met', () => { expect(of(goal({ dueOn: TODAY }), own('bank', '1')).late).toBe(true); const p = of(goal({ dueOn: TODAY }), own('bank', '5000')); expect([p.done, p.late, p.percent!.toFixed()]).toEqual([true, false, '100']); });
   test('follow a foreign target, and stay blank without its rate', () => { expect(of(goal({ currency: 'USD' }), own('bank', '5000')).percent!.toFixed()).toBe('10'); expect(of(goal({ currency: 'KWD' }), own('bank', '5000')).target).toBeNull(); });
   test('name money counted twice', () => expect([...shared([goal(), goal({ assets: ['bank', 'home'] })])]).toEqual(['bank']));
+});
+describe('price alerts', () => {
+  const a = (x: Partial<PriceAlert> = {}): PriceAlert => ({ id: 'a', symbol: 'gold', fineness: '875.000', price: '5300', rises: true, reachedAt: null, reachedPrice: null, email: null, ...x });
+  test('follow the chosen purity, in the chosen direction', () => {
+    expect(priceNow(a(), MARKET)!.toFixed()).toBe('5250'); expect(priceNow(a({ symbol: 'USD', fineness: null }), MARKET)!.toFixed()).toBe('50'); expect(priceNow(a(), {})).toBeNull();
+    expect([isReached(a(), new D('5299.99')), isReached(a(), new D(5300)), isReached(a({ rises: false }), new D(5300)), isReached(a({ rises: false }), new D(5301))]).toEqual([false, true, true, false]);
+  });
+  test('name what was followed, and stay quiet until it is reached', () => {
+    expect(alertName(a())[1]).toBe('21K gold'); expect(new Set(FOLLOW.map(x => x.k)).size).toBe(FOLLOW.length); expect(reachedAlerts([a()])).toEqual([]); expect(reachedAlerts([a({ reachedAt: 'x', reachedPrice: '5310.5' })])[0]!.title[1]).toBe('21K gold reached 5,310.5 pounds');
+  });
+  test('the email says the price and nothing about the person', () => { const m = priceMail(a({ reachedPrice: '5310.5', email: 'mona@example.com' }), 'ar', 'https://x.test'); expect(m.subject).toBe('الدهب عيار 21 وصل 5,310.5 جنيه'); expect(m.text).toContain('https://x.test/price-alerts'); expect(m.html + m.text).not.toContain('mona'); });
 });

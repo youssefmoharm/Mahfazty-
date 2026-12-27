@@ -133,6 +133,24 @@ describe.skipIf(!owner)('database isolation', () => {
     await expect(jobs.query('select 1 from app.goals')).rejects.toThrow(/permission denied/); await expect(jobs.query('select 1 from app.zakat')).rejects.toThrow(/permission denied/);
     expect((await person(mona, q => q('delete from app.goals'))).rowCount).toBe(1);
   });
+  test('photos open only for their owner, and their copies wait in the bin after deletion', async () => {
+    const photo = randomUUID(), asset = (await person(mona, q => q('select id from app.assets limit 1'))).rows[0]!.id, theirs = (await person(karim, q => q('select id from app.assets limit 1'))).rows[0]!.id, add = "insert into app.photos (id, user_id, asset_id, bytes) values ($1, $2, $3, 3)", file = 'insert into app.photo_files (photo_id, user_id, data) values ($1, $2, $3)';
+    await person(mona, async q => { await q(add, [photo, mona, asset]); await q(file, [photo, mona, Buffer.from('abc')]); });
+    for (const who of [karim, null]) for (const table of ['photos', 'photo_files']) expect((await person(who, q => q(`select 1 from app.${table}`))).rowCount, table).toBe(0);
+    expect((await person(karim, q => q('delete from app.photos where id = $1', [photo]))).rowCount).toBe(0);
+    await expect(person(karim, q => q(add, [randomUUID(), mona, asset]))).rejects.toThrow(/row-level security/); await expect(person(karim, q => q(add, [randomUUID(), karim, asset]))).rejects.toThrow(/foreign key/);
+    const other = randomUUID(); await person(karim, q => q(add, [other, karim, theirs])); await expect(person(mona, q => q(file, [other, mona, Buffer.from('x')]))).rejects.toThrow(/row-level security/);
+    for (const table of ['photos', 'photo_files']) await expect(jobs.query(`select 1 from app.${table}`)).rejects.toThrow(/permission denied/); await expect(person(mona, q => q('select 1 from app.photo_trash'))).rejects.toThrow(/permission denied/);
+    await person(mona, q => q('delete from app.photos')); await person(karim, q => q('delete from app.photos'));
+    expect((await person(mona, q => q('select 1 from app.photo_files'))).rowCount).toBe(0); expect((await jobs.query('select 1 from app.photo_trash where photo_id = any($1)', [[photo, other]])).rowCount).toBe(2); await jobs.query('delete from app.photo_trash');
+    expect((await person(mona, q => q('select app.photo_room() as room'))).rows).toEqual([{ room: 'ok' }]);
+  });
+  test('price alerts are private, and the hourly job can only mark them', async () => {
+    const id = randomUUID(); await person(mona, q => q("insert into app.price_alerts (id, user_id, symbol, price, rises, lang) values ($1, $2, 'USD', 60, true, 'ar')", [id, mona]));
+    expect((await person(karim, q => q('select 1 from app.price_alerts'))).rowCount).toBe(0); expect((await person(karim, q => q('delete from app.price_alerts'))).rowCount).toBe(0); await expect(person(mona, q => q('update app.price_alerts set price = 1'))).rejects.toThrow(/permission denied/);
+    await expect(jobs.query("update app.price_alerts set email = 'x@example.com'")).rejects.toThrow(/permission denied/); expect((await jobs.query('update app.price_alerts set reached_at = now(), reached_price = 60 where id = $1', [id])).rowCount).toBe(1);
+    expect((await person(mona, q => q('delete from app.price_alerts'))).rowCount).toBe(1);
+  });
   test('people cannot invent market prices or snapshots', async () => {
     await expect(person(mona, q => q("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 1, 'x', now())"))).rejects.toThrow(/permission denied/);
     await expect(person(mona, q => q("insert into app.snapshots values ($1, '2026-12-01', 1, 1, 0, 0, '{}', '{}', '[]')", [mona]))).rejects.toThrow(/permission denied/);

@@ -10,6 +10,7 @@ const TOOLS: [string, Pair, Pair][] = [
   ['/zakat', ['حاسبة الزكاة', 'Zakat calculator'], ['اللي عليك من دهبك ونقدك واستثماراتك.', 'What is due from your gold, cash and investments.']],
   ['/goals', ['الأهداف', 'Goals'], ['حدد هدف زي عربية أو شقة، وشوف وصلت لفين.', 'Set a target such as a car or a home, and see how far along you are.']],
   ['/report', ['التقرير الشهري', 'Monthly report'], ['ملف PDF بصافي ثروتك واللي اتغير في الشهر.', 'A PDF of your net worth and what changed.']],
+  ['/price-alerts', ['تنبيهات الأسعار', 'Price alerts'], ['نبلغك لما الدهب أو الدولار يوصل لسعر تختاره.', 'Know when gold or the dollar reaches your price.']],
   ['/assets/new/savings', ['شهادة بنك', 'Bank certificate'], ['العائد ومواعيده وتاريخ ما تخلص.', 'Its interest, payment days and maturity.']],
   ['/assets/new/savings?kind=circle', ['جمعية', 'Savings circle'], ['الأقساط ودورك في القبض.', 'Payments and your turn.']],
 ];

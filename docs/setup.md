@@ -59,8 +59,18 @@ To bring everything back:
 3. `BACKUP_KEY=… OWNER_DATABASE_URL=… node scripts/restore.mjs file.mhfz`. It checks every row, or changes nothing. Needs Node 22.18+.
 4. Point the app at the new database, after giving its roles their passwords.
 
+Invoice photos live in `app.photo_files`, which the six-hourly file leaves out: carrying every picture four times a day would fill the
+free Blob store and stop the backups. Each photo instead gets its own encrypted copy at `photos/<id>.mhfp` when it is added. After a
+restore, a photo comes back from its copy the first time its owner opens it, so keep the same Blob store and `BACKUP_KEY`. Copies of
+deleted photos go after 60 days. `app.photo_room()` caps the total below the free limits.
+
 If Neon Auth was lost too, people sign up again and get new ids. The script lists the old ids with their emails; run it with
 `--move old-id=new-id` for each person.
+
+## Price alerts by email
+
+Alerts always show in the app. To email them too, for free and without a domain, set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (a Google
+app password, which needs 2-step verification) and redeploy. The page then offers email to each person.
 
 ## What the daily job does
 

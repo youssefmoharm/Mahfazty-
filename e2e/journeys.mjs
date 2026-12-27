@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 
-export default async function journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main }) {
+export default async function journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies }) {
   const { page } = a, form = page.locator('main form').last();
   const worth = async want => { await page.goto('/overview'); const s = await page.locator('.hero .big').innerText(); assert.ok(s.includes(want), `net worth is ${s}, expected ${want}`); };
   const pick = name => page.getByRole('button', { name, exact: true }).click(), save = () => form.locator('.act button.p').click();
@@ -146,6 +146,16 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
     await everywhere([['report', '/report']]); for (const lang of ['ar', 'en']) { const r = await page.request.get(`/api/report?month=${day(0).slice(0, 7)}&lang=${lang}`); assert.equal(r.headers()['content-type'], 'application/pdf'); const file = await r.body(); assert.equal(file.subarray(0, 5).toString(), '%PDF-'); if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/report-${lang}.pdf`, file); }
     assert.equal((await page.request.get('/api/report?month=2020-01')).status(), 404);
     await page.goto('/goals'); await page.getByRole('link', { name: 'عدّل عربية' }).click(); await page.waitForURL(/goals\/[0-9a-f-]{36}/); await page.waitForSelector('#f-target'); await fill({ target: '1' }); await save(); await page.getByText('مبروك').waitFor(); await page.getByRole('link', { name: 'عدّل عربية' }).click(); await page.getByRole('button', { name: 'امسح الهدف' }).click(); await page.getByRole('button', { name: 'أكّد المسح' }).click(); await page.getByText('لسه مفيش أهداف').waitFor();
+  });
+  await step('invoice photos are saved for one person only, and a price alert fires once its price comes', async () => {
+    await page.goto('/assets'); await page.locator('a.item', { hasText: 'ذهب' }).first().click(); await page.waitForURL(/assets\/[0-9a-f-]{36}$/); const gold = page.url();
+    await page.locator('input[type=file]').setInputFiles({ name: 'x.txt', mimeType: 'text/plain', buffer: Buffer.from('not a picture') }); await page.getByText('مش صورة').waitFor();
+    await page.locator('input[type=file]').setInputFiles({ name: 'invoice.png', mimeType: 'image/png', buffer: await page.screenshot() }); await page.locator('.photos img').waitFor(); await page.waitForFunction(() => document.querySelector('.photos img').naturalWidth > 0); const src = await page.locator('.photos img').getAttribute('src'), mine = await page.request.get(src), body = await mine.body();
+    assert.deepEqual([...body.subarray(0, 3)], [0xff, 0xd8, 0xff]); assert.equal(copies.size, 1); const [[path, copy]] = [...copies]; assert.match(path, /^photos\/[0-9a-f-]{36}\.mhfp$/); assert.ok(!copy.includes(body.subarray(0, 40)), 'the copy is encrypted'); await shot(page, 'photos');
+    const outside = await (await page.context().browser().newContext({ baseURL: site })).newPage(); assert.ok(!(await outside.request.get(src)).headers()['content-type'].startsWith('image')); await outside.context().close(); assert.equal((await page.request.post(`/api/photos?asset=${gold.split('/').pop()}`, { headers: { 'content-type': 'image/jpeg' }, data: body })).status(), 403);
+    await everywhere([['photo-asset', gold], ['price-alerts', '/price-alerts']]); await page.goto(gold); await page.locator('.photos button').click(); await page.locator('dialog.photo[open] img').waitFor(); await shot(page, 'photo-open'); await page.getByRole('button', { name: 'امسحها' }).click(); await page.getByRole('button', { name: 'أكّد المسح' }).click(); await page.locator('.photos').waitFor({ state: 'detached' }); assert.equal((await page.request.get(src)).status(), 404); assert.equal((await owner.query('select 1 from app.photo_trash')).rowCount, 1);
+    await page.goto('/price-alerts'); await fill({ what: 'الدولار', price: '50' }); await save(); await page.locator('.err').first().waitFor(); await fill({ price: '52' }); await save(); await page.getByText('مستنيين يطلع لـ 52 جنيه').waitFor(); const check = () => fetch(`${site}/api/cron/prices`, { headers: { authorization: 'Bearer test-cron' } }).then(r => r.json()); assert.equal((await check()).alerts.reached, 0);
+    await owner.query("insert into app.market_prices (symbol, price, source, observed_at) values ('USD', '52.5', 'ExchangeRate-API', now() + interval '1 second')"); assert.equal((await check()).alerts.reached, 1); assert.equal((await check()).alerts.reached, 0); await page.goto('/alerts'); await has(page, 'الدولار وصل 52.5 جنيه'); await page.goto('/price-alerts'); await shot(page, 'price-alert'); await page.getByRole('button', { name: 'امسح تنبيه الدولار' }).click(); await page.getByText('لسه مفيش تنبيهات').waitFor(); await owner.query("delete from app.market_prices where price = 52.5");
   });
   await step('one asset can be cleared from its own page, and what it was linked to keeps its value', async () => {
     await page.goto('/assets');

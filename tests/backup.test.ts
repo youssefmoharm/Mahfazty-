@@ -54,7 +54,7 @@ describe.skipIf(!owner)('restoring', () => {
   });
 
   test('every table with records is in the backup', async () => {
-    const { rows } = await db.query("select table_name from information_schema.tables where table_schema = 'app' and table_name not in ('backups', 'day_gaps')");
+    const { rows } = await db.query("select table_name from information_schema.tables where table_schema = 'app' and table_name not in ('backups', 'day_gaps', 'photo_files')");
     expect(backup.tables.map(t => t.name).sort()).toEqual(rows.map(r => r.table_name).sort());
   });
   test('only the jobs role can take one', async () => {

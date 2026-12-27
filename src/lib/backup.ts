@@ -14,18 +14,19 @@ const keyOf = (key: string | undefined) => {
   return k;
 };
 
-/** Compresses, then encrypts with AES-256-GCM, which also reveals any change to the file. */
-export function seal(b: Backup, key: string | undefined): Buffer {
-  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', keyOf(key), iv);
-  const body = Buffer.concat([c.update(gzipSync(JSON.stringify(b))), c.final()]);
+/** Encrypts with AES-256-GCM, which also reveals any change to the file. */
+export function sealBytes(data: Buffer, key: string | undefined): Buffer {
+  const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', keyOf(key), iv), body = Buffer.concat([c.update(data), c.final()]);
   return Buffer.concat([MAGIC, iv, c.getAuthTag(), body]);
 }
-export function unseal(file: Buffer, key: string | undefined): Backup {
+export function unsealBytes(file: Buffer, key: string | undefined): Buffer {
   if (!file.subarray(0, 5).equals(MAGIC)) throw new Error('This is not a Mahfazty backup');
   const d = createDecipheriv('aes-256-gcm', keyOf(key), file.subarray(5, 17), { authTagLength: 16 }).setAuthTag(file.subarray(17, 33));
-  let body: Buffer;
-  try { body = Buffer.concat([d.update(file.subarray(33)), d.final()]); } catch { throw new Error('The backup is damaged, or BACKUP_KEY is not the key it was made with'); }
-  const b = JSON.parse(gunzipSync(body).toString()) as Backup;
+  try { return Buffer.concat([d.update(file.subarray(33)), d.final()]); } catch { throw new Error('The backup is damaged, or BACKUP_KEY is not the key it was made with'); }
+}
+export const seal = (b: Backup, key: string | undefined): Buffer => sealBytes(gzipSync(JSON.stringify(b)), key);
+export function unseal(file: Buffer, key: string | undefined): Backup {
+  const b = JSON.parse(gunzipSync(unsealBytes(file, key)).toString()) as Backup;
   if (b.format !== 1) throw new Error(`This backup has an unknown format: ${b.format}`);
   return b;
 }
