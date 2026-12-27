@@ -52,7 +52,7 @@ export default async function journeys({ a, b, join, has, shot, day, owner, env,
   });
   await step('a price of your own replaces the market price until you go back', async () => {
     await page.goto(`/transactions/new?type=value&asset=${gold}`); await fill({ price: '5000' }); await save(); await page.waitForURL(`**/assets/${gold}`); await has(page, '75,000', 'سعر كتبته أنت'); await worth('1,174,000');
-    await page.goto(`/assets/${gold}`); await page.getByRole('button', { name: 'ارجع لسعر السوق' }).click(); await page.getByText('MetalCharts').waitFor(); await worth('1,177,750');
+    await page.goto(`/assets/${gold}`); const back = page.getByRole('button', { name: 'ارجع لسعر السوق' }); await back.click(); await back.waitFor({ state: 'detached' }); await worth('1,177,750');
   });
   await step('daily records drive the chart and the change', async () => {
     const { rows: [me] } = await owner.query("select user_id from app.profiles where display_name = 'منى'");
@@ -96,5 +96,12 @@ const left = (await main(page)).replace(/منى|التوفير|المحفظة|د
     const p = b.page; await p.goto('/settings'); await p.getByText('امسح حسابي وكل بياناتي').click(); await p.fill('#password', 'wrong wrong wrong'); await p.getByRole('button', { name: 'امسح كل حاجة' }).click(); await p.locator('.err').waitFor();
     await p.fill('#password', 'a third long phrase'); await p.getByRole('button', { name: 'امسح كل حاجة' }).click(); await p.waitForURL('**/goodbye'); await p.goto('/overview'); assert.match(p.url(), /sign-in/);
     const { rows: [n] } = await owner.query('select (select count(*) from app.profiles)::int people, (select count(distinct user_id) from app.transactions)::int owners'); assert.deepEqual(n, { people: 1, owners: 1 });
+  });
+  await step('clearing all assets needs the word, and keeps debts unless chosen', async () => {
+    await page.goto('/settings'); await page.uncheck('#hide'); await page.selectOption('#base', 'EGP'); await page.click('main form button.p'); await page.getByText('Saved.').waitFor(); await page.click('button[name=lang]'); await page.locator('html[lang=ar]').waitFor();
+    await page.goto('/assets'); await page.getByRole('link', { name: 'امسح كل أصولي' }).click(); await page.waitForURL('**/settings#clear'); if (!(await page.locator('#clear').evaluate(d => d.open))) await page.locator('#clear summary').click(); const go = page.getByRole('button', { name: 'امسح كل أصولي' });
+    assert.ok(await go.isDisabled()); await page.fill('#clear-word', 'لا'); assert.ok(await go.isDisabled()); await page.fill('#clear-word', 'امسح'); await shot(page, 'clear'); await go.click(); await page.waitForURL('**/assets'); await has(page, 'لسه مفيش أصول', 'قرض البنك'); await worth('−20,000');
+    const { rows: [n] } = await owner.query('select (select count(*) from app.assets)::int assets, (select count(*) from app.snapshots)::int days, (select count(*) from app.liabilities)::int debts'); assert.deepEqual(n, { assets: 0, days: 0, debts: 1 });
+    await add('cash', [], { quantity: '1000', name: 'كاش' }); await page.goto('/settings#clear'); if (!(await page.locator('#clear').evaluate(d => d.open))) await page.locator('#clear summary').click(); await page.locator('#clear input[type=checkbox]').check(); await page.fill('#clear-word', 'امسح'); await page.getByRole('button', { name: 'امسح كل أصولي' }).click(); await page.waitForURL('**/assets'); await has(page, 'مفيش التزامات');
   });
 }

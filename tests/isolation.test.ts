@@ -68,6 +68,25 @@ describe.skipIf(!owner)('database isolation', () => {
     await expect(person(mona, q => q('delete from app.transactions'))).rejects.toThrow(/permission denied/);
     expect((await person(karim, q => q('select 1 from app.transaction_revisions'))).rowCount).toBe(0);
   });
+  test('clearing assets touches the signed-in person only, and keeps their debts unless told otherwise', async () => {
+    const [me, cash, loan, borrow] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()], count = (id: string, t: string) => person(id, async q => (await q(`select 1 from app.${t}`)).rowCount);
+    await person(me, async q => {
+      await q("insert into app.profiles (user_id, consent_text) values ($1, 'I agree that my records are stored.')", [me]); await newAsset(q, cash, me); await newDeposit(q, randomUUID(), me, cash);
+      await q("insert into app.liabilities (id, user_id, name, currency) values ($1, $2, 'Loan', 'EGP')", [loan, me]);
+      await q("insert into app.transactions (id, user_id, type, occurred_on, liability_id, account_id, amount) values ($1, $2, 'borrow', '2026-12-01', $3, $4, 100)", [borrow, me, loan, cash]);
+    });
+    await jobs.query("insert into app.snapshots (user_id, on_date, net_worth, total_assets, total_liabilities, contributed, categories, prices, missing) values ($1, '2026-12-01', 5, 5, 0, 5, '{}', '{}', '[]')", [me]);
+    await expect(person(null, q => q('select app.clear_assets(true)'))).rejects.toThrow(/nobody/);
+    await expect(jobs.query('select app.clear_assets(true)')).rejects.toThrow(/permission denied/);
+    const others = [await count(mona, 'assets'), await count(mona, 'transactions'), await count(karim, 'assets')];
+    await person(me, q => q('select app.clear_assets(false)'));
+    expect([await count(me, 'assets'), await count(me, 'snapshots'), await count(me, 'liabilities')]).toEqual([0, 0, 1]);
+    expect((await person(me, q => q('select id, account_id, amount from app.transactions'))).rows).toEqual([{ id: borrow, account_id: null, amount: '100.00' }]);
+    await person(me, q => q('select app.clear_assets(true)'));
+    expect([await count(me, 'transactions'), await count(me, 'liabilities'), await count(me, 'profiles')]).toEqual([0, 0, 1]);
+    expect([await count(mona, 'assets'), await count(mona, 'transactions'), await count(karim, 'assets')]).toEqual(others);
+    await person(me, q => q('delete from app.profiles'));
+  });
   test('people cannot invent market prices or snapshots', async () => {
     await expect(person(mona, q => q("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 1, 'x', now())"))).rejects.toThrow(/permission denied/);
     await expect(person(mona, q => q("insert into app.snapshots values ($1, '2026-12-01', 1, 1, 0, 0, '{}', '{}', '[]')", [mona]))).rejects.toThrow(/permission denied/);

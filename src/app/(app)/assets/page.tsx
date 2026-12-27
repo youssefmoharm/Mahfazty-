@@ -32,6 +32,7 @@ export default async function Assets({ searchParams }: { searchParams: Promise<R
       {debts.length ? null : <p className="s">{t(['مفيش التزامات.', 'No liabilities.'])}</p>}
       <div className="note"><span>{t(['صافي ثروتك', 'Net worth'])}: <Num>{f.whole(totals.totalAssets)} − {f.whole(totals.totalLiabilities)} = <b>{f.whole(totals.netWorth)}</b></Num> {f.unit}</span></div>
       <div className="act" style={{ marginTop: 14 }}><Link className="btn" href="/transactions/new?type=borrow">{t(['أضف التزام', 'Add a liability'])}</Link>{debts.some(x => x.d.balance.gt(0)) ? <Link className="btn" href="/transactions/new?type=repay">{t(['سجّل سداد', 'Record a repayment'])}</Link> : null}</div></section>
+    {held.length ? <p className="gap"><Link className="back" href="/settings#clear">{t(['امسح كل أصولي', 'Clear all my assets'])}</Link></p> : null}
     <Sources book={book} />
   </>;
 }

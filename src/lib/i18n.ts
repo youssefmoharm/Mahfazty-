@@ -56,3 +56,7 @@ export const CONSENT: Pair = [
   'موافق إن محفظتى تحفظ البيانات المالية اللي بكتبها، زي الأصول والالتزامات والمعاملات، عشان تحسب ثروتي وتعرضها لي أنا بس. البيانات بتتحفظ على خوادم في ألمانيا، برّه مصر. أقدر أنزّل نسخة منها أو أمسحها كلها في أي وقت من الإعدادات.',
   'I agree that Mahfazty stores the financial records I enter, such as assets, liabilities and transactions, to work out my wealth and show it to me only. The records are kept on servers in Germany, outside Egypt. I can download a copy or delete everything at any time from Settings.',
 ];
+
+/** Typed by hand before clearing all assets, so it can't happen with a stray tap. */
+export const CLEAR_WORD: Pair = ['امسح', 'clear'];
+export const isClearWord = (s: string) => (CLEAR_WORD as readonly string[]).includes(s.trim().toLowerCase());

@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { calculate } from '@/lib/ledger';
 import { isId, prepareAsset, prepareTx, problemText, type Errors, type Prepared, type Values } from '@/lib/entry';
-import { today, tr, type Lang } from '@/lib/i18n';
+import { CLEAR_WORD, isClearWord, today, tr, type Lang } from '@/lib/i18n';
 import type { DayPrices, Market, Portfolio } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
 import { asPerson, type Query } from '@/server/db';
@@ -109,5 +109,14 @@ export async function renameAsset(assetId: unknown, name: unknown): Promise<Resu
     if (!isId(assetId) || !portfolio.assets.some(a => a.id === assetId) || !n) return refuse(lang, 'اكتب اسم.', 'Enter a name.');
     await q('update app.assets set name = $1 where id = $2 and user_id = $3', [n, assetId, userId]);
     return { ok: true, id: assetId };
+  });
+}
+
+/** Clears every asset with its transactions and the daily totals. Liabilities go too only when the person says so. */
+export async function clearAssets(word: unknown, withLiabilities: unknown): Promise<Result> {
+  return change(async ({ q, lang }) => {
+    if (typeof word !== 'string' || !isClearWord(word)) return refuse(lang, `اكتب «${CLEAR_WORD[0]}» للتأكيد.`, `Type “${CLEAR_WORD[1]}” to confirm.`);
+    await q('select app.clear_assets($1)', [withLiabilities === true]);
+    return { ok: true, id: '' };
   });
 }
