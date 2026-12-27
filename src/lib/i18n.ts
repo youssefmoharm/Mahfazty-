@@ -47,6 +47,8 @@ export function dateText(d: string, lang: Lang): string {
 export const monthText = (m: string, lang: Lang) => `${MONTHS[lang][Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
 /** Today in Cairo, whatever the server's clock is set to. */
+/** A date with its time in Cairo, for prices and backups. */
+export const momentText = (x: string | Date, lang: Lang) => `${dateText(cairoDay(new Date(x)), lang)}${lang === 'ar' ? '، ' : ', '}${new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }).format(new Date(x)).replace(/\sAM$/, lang === 'ar' ? ' ص' : ' AM').replace(/\sPM$/, lang === 'ar' ? ' م' : ' PM')}`;
 export const today = (now = new Date()) => cairoDay(now);
 export const cairoDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 export const shiftDay = (d: string, days: number) => new Date(Date.parse(d) + days * 864e5).toISOString().slice(0, 10);

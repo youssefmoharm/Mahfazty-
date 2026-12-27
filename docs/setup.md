@@ -34,8 +34,32 @@ and the site's address in the trusted domains.
 ## Hosting (Vercel)
 
 Import the repository, and set the variables from `.env.example` for Production and Preview. `vercel.json` places the app in
-Frankfurt, beside the database, and runs `/api/cron/daily` at 20:00 UTC, which is 22:00 or 23:00 in Cairo.
-Vercel runs scheduled jobs on the production deployment only.
+Frankfurt, beside the database, and schedules the jobs below. They use Vercel Schedules, which the free plan allows every 15 minutes at
+most, started within 15 minutes of the set time. `/api/cron/daily` runs at 20:00 UTC, which is 22:00 or 23:00 in Cairo.
+
+## Backups
+
+`/api/cron/backup` runs every six hours. It copies every table (`app.dump()`), compresses and encrypts it with AES-256-GCM using
+`BACKUP_KEY`, stores it in a **private** Vercel Blob store, and reads it back before recording it in `app.backups`. Files delete
+themselves after 60 days. Once a week the stored file is also restored into a separate empty database, compared row by row with the
+backup, and rolled back. Settings shows both times, and a failure shows up in Vercel as a failed run.
+
+Set up:
+
+1. Create a private Blob store connected to the project. That adds `BLOB_READ_WRITE_TOKEN`.
+2. Set `BACKUP_KEY` (`openssl rand -base64 32`) and keep a second copy of it somewhere safe outside Vercel. Without it, no backup can be opened.
+3. For the weekly rehearsal, create an empty database with its own role, and set `RESTORE_TEST_DATABASE_URL`:
+   `create role mahfazty_rehearsal login password '…'; create database mahfazty_rehearsal owner mahfazty_rehearsal;`
+
+To bring everything back:
+
+1. Download the newest `backups/….mhfz` file from the Blob store in the Vercel dashboard.
+2. Apply the migrations to an empty database: `OWNER_DATABASE_URL=… npm run db:migrate`.
+3. `BACKUP_KEY=… OWNER_DATABASE_URL=… node scripts/restore.mjs file.mhfz`. It checks every row, or changes nothing. Needs Node 22.18+.
+4. Point the app at the new database, after giving its roles their passwords.
+
+If Neon Auth was lost too, people sign up again and get new ids. The script lists the old ids with their emails; run it with
+`--move old-id=new-id` for each person.
 
 ## What the daily job does
 
@@ -52,5 +76,5 @@ missing, the snapshot lists what was left out, and that day is not used in compa
 
 ## Known limits of the free plans
 
-- Neon keeps about six hours of history to restore from. Before inviting more people, add a daily export kept elsewhere.
+- Neon keeps about six hours of history to restore from, which is why the app takes its own backups.
 - Neon Auth's shared email sender is meant for testing. A real launch needs the project's own sender and domain.

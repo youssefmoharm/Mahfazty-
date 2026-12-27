@@ -9,6 +9,8 @@ const headers = [
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['pg'],
+  // The weekly restore rehearsal builds its empty database from these.
+  outputFileTracingIncludes: { '/api/cron/backup': ['./db/migrations/*.sql'] },
   headers: async () => [{ source: '/(.*)', headers }],
 };
 export default config;
