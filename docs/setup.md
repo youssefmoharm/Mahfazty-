@@ -86,6 +86,17 @@ and transaction notes are never sent. The model only reads, through four tools i
 sentence with a figure that neither the app nor the person gave is held back. Conversations and memories are private to their owner, are never
 shared in the family view, and are part of the export, the encrypted backups and account deletion.
 
+## Fast entry, import and the inheritance file
+
+A sentence on `/quick` is first read by the rules in `src/lib/quick.ts`, in the browser. Only when they can't finish it, and only after the
+person has agreed on that page, the sentence goes to the same Groq models. Recordings go to Whisper on Groq and are not kept. Both count towards
+the person's daily messages. Whatever comes back only fills in the usual form; the person saves it. Voice needs `microphone=(self)` in the
+headers of `next.config.ts`.
+
+Files on `/import` are read in the browser, and only the rows the person ticks are sent. Each import can be undone as a whole.
+
+The inheritance file is made when its owner presses download. It is never stored or sent.
+
 ## Family view
 
 An owner picks assets and an email. That person signs up or in with the same verified email, accepts, and sees today's value of those assets.

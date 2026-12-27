@@ -16,6 +16,12 @@ describe('fast entry', () => {
     for (const s of ['bought 5 grams of 21k gold for 30,000', 'اشتريت 5 جرام دهب عيار 21 بـ 30,000', 'اشتريت خمسة جرام دهب عيار واحد وعشرين بتلاتين ألف جنيه', 'اشتريت ٥ جرام دهب عيار ٢١ ب٣٠ ألف', 'I bought 5g gold 21 karat for 30k'])
       expect([s, h(s)]).toMatchObject([s, { sure: true, heard: { action: 'buy', kind: 'gold', quantity: '5', karat: '21', amount: '30000' } }]);
   });
+  test('speech as the provider writes it', () => {
+    expect(h('اشتريت سبعة جرام، دهب، عيار، تمنتاشر، بأربعين ألف جنيه')).toMatchObject({ sure: true, heard: { action: 'buy', quantity: '7', karat: '18', amount: '40000' } });
+    expect(h('بعت عشرة أسهم بتسعمية جنيه')).toMatchObject({ sure: true, heard: { action: 'sell', kind: 'stocks', quantity: '10', amount: '900' } });
+    expect(h('I sold 10 shares for £900 yesterday.')).toMatchObject({ sure: true, heard: { action: 'sell', quantity: '10', amount: '900', currency: 'EGP', date: '2026-12-26' } });
+    expect(h('I bought 20 grams of 18 karat gold for 95,000.')).toMatchObject({ sure: true, heard: { quantity: '20', karat: '18', amount: '95000' } });
+  });
   test('dates are taken out before the money is read', () => {
     expect(h('سحبت 500 جنيه امبارح')!.heard).toMatchObject({ action: 'withdraw', amount: '500', date: '2026-12-26' });
     expect(h('اشتريت 5 جرام دهب عيار 21 ب 30000 يوم 5/3/2025')!.heard).toMatchObject({ amount: '30000', date: '2025-03-05' });

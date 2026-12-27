@@ -22,7 +22,7 @@ const SCALE: Record<string, number> = { الف: 1e3, الاف: 1e3, تلاف: 1e
 /** One spelling for everything, with every number written in digits: "خمسة وعشرين ألف" becomes 25000. */
 export function normal(text: string): string[] {
   const s = text.normalize('NFKC').toLowerCase().replace(/[\u064b-\u0652\u0640\u200e\u200f]/g, '').replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/٫/g, '.').replace(/(\d)[,٬](?=\d{3}(?!\d))/g, '$1').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-    .replace(/\$\s*(\d[\d.]*)/g, '$1 دولار ').replace(/€\s*(\d[\d.]*)/g, '$1 يورو ').replace(/[^\p{L}\p{N}./%-]+/gu, ' ').replace(/([^\d\s./-])(?=\d)/g, '$1 ').replace(/(\d)(?=[^\d\s./%-])/g, '$1 ').replace(/[.](?!\d)/g, ' ').trim();
+    .replace(/\$\s*(\d[\d.]*)/g, '$1 دولار ').replace(/€\s*(\d[\d.]*)/g, '$1 يورو ').replace(/£\s*(\d[\d.]*)/g, '$1 جنيه ').replace(/[^\p{L}\p{N}./%-]+/gu, ' ').replace(/([^\d\s./-])(?=\d)/g, '$1 ').replace(/(\d)(?=[^\d\s./%-])/g, '$1 ').replace(/[.](?!\d)/g, ' ').trim();
   const metal = /ذهب|دهب|gold|جنيه دهب|silver|فضه/.test(s), raw = s.split(/\s+/).flatMap(w => (/^(ب|ل)/.test(w) && w.length > 2 && (WORDS[w.slice(1)] || SCALE[w.slice(1)] || DOUBLE[w.slice(1)]) ? [w[0]!, w.slice(1)] : [w])), out: string[] = [];
   let total = 0, now = 0, scale = 1, open = false;
   const close = () => { if (open) out.push(new D(total).plus(now).toFixed()); total = now = 0; scale = 1; open = false; };

@@ -23,7 +23,8 @@ async function first<T>(models: string[], ask: (model: string) => Promise<Respon
 export async function listen(sound: Blob, name: string, lang: string): Promise<string> {
   const ask = (model: string, language?: string) => {
     const f = new FormData(); f.set('file', sound, name); f.set('model', model); f.set('response_format', 'verbose_json'); f.set('temperature', '0'); if (language) f.set('language', language);
-    f.set('prompt', 'اشتريت 5 جرام دهب عيار 21 بـ 30000 جنيه. Bought 10 shares for 900 pounds.');
+    // Words only. With whole sentences here, the model sometimes gave the example back instead of what was said.
+    f.set('prompt', 'جرام، دهب، عيار، جنيه، سهم، وثيقة، شهادة، جمعية، إيجار، قسط، حساب التوفير، امبارح، اشتريت، بعت، سحبت، أودعت');
     return fetch(`${API()}/audio/transcriptions`, { method: 'POST', headers: key(), body: f, cache: 'no-store', signal: AbortSignal.timeout(20000) });
   };
   const read = async (r: Response) => { const x = (await r.json()) as { text?: string; language?: string; segments?: { no_speech_prob?: number }[] }; return typeof x.text === 'string' ? { text: x.segments?.length && x.segments.every(s => (s.no_speech_prob ?? 0) > 0.6) ? '' : x.text.trim().slice(0, 300), language: (x.language ?? '').toLowerCase() } : null; };
