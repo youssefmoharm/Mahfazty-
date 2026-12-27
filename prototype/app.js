@@ -5,11 +5,16 @@ const $ = q => document.querySelector(q);
 const STORE = 'mahfazty-prototype-1';
 let l = 0, cat = 'all', sort = 'value', q = '';
 let txq = '', txType = 'all', txCat = 'all', txWhen = 'all', txFrom = '', txTo = '', txDeleted = false;
-const SNAPSHOTS = sampleSnapshots(snapshot);
-let data = sampleData(), R = calculate(data), charts = [];
-
+const SAMPLE_SNAPSHOTS = sampleSnapshots(snapshot);
 // What net worth would be from January on if only money added had changed it.
-const MONEY_IN = SNAPSHOTS.map((_, i) => SNAPSHOTS[0].netWorth + Object.entries(calculate(sampleData()).added).filter(([m]) => m > '2026-01' && m <= `2026-${String(i + 1).padStart(2, '0')}`).reduce((s, [, v]) => s + v, 0));
+const SAMPLE_MONEY_IN = SAMPLE_SNAPSHOTS.map((_, i) => SAMPLE_SNAPSHOTS[0].netWorth + Object.entries(calculate(sampleData()).added).filter(([m]) => m > '2026-01' && m <= `2026-${String(i + 1).padStart(2, '0')}`).reduce((s, [, v]) => s + v, 0));
+let data, R, SNAPSHOTS, MONEY_IN, charts = [];
+
+/** A portfolio started from empty has no past, so it gets no monthly records and no comparison. */
+const emptyData = () => ({ version: 1, own: true, next: 1, assets: [], debts: [], tx: [] });
+const baseline = () => { SNAPSHOTS = data.own ? Array(11).fill(null) : SAMPLE_SNAPSHOTS; MONEY_IN = SAMPLE_MONEY_IN; };
+const use = next => { data = next; R = calculate(data); baseline(); };
+use(sampleData());
 
 const PREFS = 'mahfazty-prototype-prefs';
 const DEFAULTS = { name: '', country: 'EG', base: 'EGP', hide: false, assistant: true, notify: { price: true, value: true, month: false } };
@@ -21,11 +26,12 @@ try {
   if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;
   const saved = JSON.parse(localStorage[STORE] || 'null');
   if (saved?.version === 1) {
-    data = saved;
+    use(saved);
     // Earlier copies of the sample dated the car loan inside the charted year.
     for (const x of data.tx) if (x.sample && x.debt === 'car-loan' && x.d === '2026-02-03') x.d = '2025-10-03';
-    R = calculate(data); }
-} catch { data = sampleData(); R = calculate(data); }
+    use(data);
+  }
+} catch { use(sampleData()); }
 
 try { const p = JSON.parse(localStorage[PREFS] || 'null'); if (p) prefs = { ...prefs, ...p, notify: { ...prefs.notify, ...p.notify } }; } catch {}
 const setPref = (k, v) => { prefs[k] = v; return store(PREFS, JSON.stringify(prefs)); };
@@ -93,7 +99,7 @@ const gain = (g, c, a) => g === null
 
 // ---- Changing the data ------------------------------------------------
 function commit(next, message) {
-  data = next; R = calculate(data);
+  use(next);
   const kept = store(STORE, JSON.stringify(data));
   say(message + (kept ? '' : t(['. المتصفح مش سامح بالحفظ، فهتروح لما تقفل الصفحة.', '. This browser blocks saving, so it will be lost when you close the page.'])));
 }
@@ -162,28 +168,34 @@ const txOf = id => newest(data.tx.filter(x => !x.del && [x.a, x.acct, x.to].incl
 // ---- Screens ----------------------------------------------------------
 const views = {};
 
+const greeting = () => `<p class="s hello">${prefs.name ? `${t(['أهلًا يا', 'Hello,'])} ${esc(prefs.name)}. ` : ''}${date(TODAY)}</p>`;
+const noPast = () => t(['المقارنة محتاجة لقطة شهرية محفوظة، ولسه مفيش.', 'Comparing needs a saved monthly snapshot, and there isn’t one yet.']);
+const isEmpty = () => !data.tx.some(x => !x.del);
+
 views.overview = () => {
-  const before = SNAPSHOTS[10], change = R.netWorth - before.netWorth, month = TODAY.slice(0, 7), added = R.added[month] || 0;
+  if (isEmpty()) return `${greeting()}<h1>${t(['أول أصل هتسجله إيه؟', 'What will you record first?'])}</h1><p class="s" style="margin-bottom:20px">${t(['محفظتك فاضية. صافي ثروتك هيظهر هنا من أول أصل.', 'Your portfolio is empty. Your net worth appears here from the first asset.'])}</p>${pickCategory()}${footer()}`;
+  const before = SNAPSHOTS[10], change = before ? R.netWorth - before.netWorth : 0, month = TODAY.slice(0, 7), added = R.added[month] || 0;
   // Entries dated before the last snapshot change today's total, but they are neither money added this month nor market movement.
-  const late = lateFor(10);
+  const late = before ? lateFor(10) : 0;
   const market = change - added - late;
   const review = held().filter(a => statusOf(a) === 'old' || (statusOf(a) === 'est' && daysAgo(pos(a).priceDate) > 180));
-  return `<p class="s hello">${prefs.name ? `${t(['أهلًا يا', 'Hello,'])} ${esc(prefs.name)}. ` : ''}${date(TODAY)}</p><div class="hero"><div><h1 style="font:400 16px/1.6 Cairo,sans-serif">${t(['صافي ثروتك', 'Net worth'])}</h1><div class="big">${num(neg(R.netWorth))} <select id="base" class="base" aria-label="${t(['العملة الأساسية', 'Base currency'])}">${Object.keys(RATE).map(k => option(k, t(UNIT[k]), prefs.base)).join('')}</select></div>
-<p>${gain(change, before.netWorth)} ${t(['الشهر ده', 'this month'])}</p>
-<p class="s">${num(sg(added))} ${t(['فلوس أضفتها أو سحبتها', 'you added or took out'])}${t(['، ', ', '])}${num(sg(market))} ${t(['من السوق والأرباح', 'from the market and income'])}${late ? `${t(['، ', ', '])}${num(sg(late))} ${t(['من معاملات بتاريخ أقدم', 'from entries with earlier dates'])}` : ''}</p>${rateNote()}</div>
+  return `${greeting()}<div class="hero"><div><h1 style="font:400 16px/1.6 Cairo,sans-serif">${t(['صافي ثروتك', 'Net worth'])}</h1><div class="big">${num(neg(R.netWorth))} <select id="base" class="base" aria-label="${t(['العملة الأساسية', 'Base currency'])}">${Object.keys(RATE).map(k => option(k, t(UNIT[k]), prefs.base)).join('')}</select></div>
+${before ? `<p>${gain(change, before.netWorth)} ${t(['الشهر ده', 'this month'])}</p>
+<p class="s">${num(sg(added))} ${t(['فلوس أضفتها أو سحبتها', 'you added or took out'])}${t(['، ', ', '])}${num(sg(market))} ${t(['من السوق والأرباح', 'from the market and income'])}${late ? `${t(['، ', ', '])}${num(sg(late))} ${t(['من معاملات بتاريخ أقدم', 'from entries with earlier dates'])}` : ''}</p>` : ''}${rateNote()}</div>
 <div class="tot"><div class="s">${t(['إجمالي أصولك', 'Total assets'])}<b>${num(money(R.totalAssets))}</b></div><div class="s">${t(['إجمالي التزاماتك', 'Total liabilities'])}<b>${num(neg(-R.totalDebts))}</b></div></div></div>
 <div class="under">${link('new-transaction', t(['سجّل معاملة', 'Record a transaction']))}${link('add-asset', t(['أضف أصل', 'Add an asset']), 'btn')}</div>
-<div class="cards"><section class="card"><h2>${t(['صافي ثروتك خلال 12 شهر', 'Net worth over 12 months'])}</h2>${plot([{ d: [...SNAPSHOTS.map(s => s && s.netWorth), R.netWorth], c: 'var(--chart-net-worth)', w: 3 }, { d: [...MONEY_IN, MONEY_IN[10] + added], c: 'var(--text-muted)', w: 1.5 }], `${t(['من ', 'From '])}${money(SNAPSHOTS[0].netWorth)} ${t(['إلى', 'to'])} ${money(R.netWorth)}`, 0, true)}<div class="key s"><span style="--c:var(--chart-net-worth)">${t(['صافي ثروتك', 'Net worth'])}</span><span style="--c:var(--text-muted)">${t(['الفلوس اللي أضفتها', 'Money you put in'])}</span></div><p class="s">${t(['المتقطع: مفيش لقطة لمايو', 'Dashed: no May snapshot'])}. <a href="#analytics" style="text-decoration:underline">${t(['شوف التحليلات', 'See analytics'])}</a></p></section>
+<div class="cards"><section class="card"><h2>${t(['صافي ثروتك خلال 12 شهر', 'Net worth over 12 months'])}</h2>${before ? `${plot([{ d: [...SNAPSHOTS.map(s => s && s.netWorth), R.netWorth], c: 'var(--chart-net-worth)', w: 3 }, { d: [...MONEY_IN, MONEY_IN[10] + added], c: 'var(--text-muted)', w: 1.5 }], `${t(['من ', 'From '])}${money(SNAPSHOTS[0].netWorth)} ${t(['إلى', 'to'])} ${money(R.netWorth)}`, 0, true)}<div class="key s"><span style="--c:var(--chart-net-worth)">${t(['صافي ثروتك', 'Net worth'])}</span><span style="--c:var(--text-muted)">${t(['الفلوس اللي أضفتها', 'Money you put in'])}</span></div><p class="s">${t(['المتقطع: مفيش لقطة لمايو', 'Dashed: no May snapshot'])}. <a href="#analytics" style="text-decoration:underline">${t(['شوف التحليلات', 'See analytics'])}</a></p>` : `<p class="s">${noPast()}</p>`}</section>
 <section class="card"><h2>${t(['توزيع أصولك', 'What you own'])}</h2>${allocation()}${cats().map(c => `<div class="row">${dot(c.k)}<span>${t(c.n)} ${c.k === 're' ? chip('est') : ''}</span><b>${Math.round(c.v / R.totalAssets * 100)}%</b><span class="v">${whole(c.v)}</span></div>`).join('')}</section>
 <section class="card"><h2>${t(['محتاج مراجعتك', 'Worth reviewing'])}</h2>${review.map(a => `<a class="item" href="#price-${a.id}"><b>${t(['حدّث سعر ', 'Update the price of '])}${esc(t(a.n))}</b><span></span><span class="s">${t(['آخر سعر ', 'Last priced '])}${date(pos(a).priceDate)}</span></a>`).join('') || `<p class="s">${t(['كل الأسعار متراجعة. مفيش حاجة مطلوبة منك.', 'All prices are up to date. Nothing to do.'])}</p>`}</section>
 <section class="card"><div class="ghead"><h2>${t(['آخر المعاملات', 'Recent transactions'])}</h2><a class="back" href="#transactions">${t(['كل المعاملات', 'See all'])}</a></div>${newest(data.tx.filter(x => !x.del)).slice(0, 3).map(x => txRow(x)).join('')}</section></div>${footer()}`;
 };
 
 const rateNote = () => unit === 'EGP' ? '' : `<p class="s">${t([`محوّل بسعر تجريبي ثابت: ${fmt(RATE[unit], 2)} جنيه، حتى للشهور اللي فاتت.`, `Converted at one sample rate, EGP ${fmt(RATE[unit], 2)}, including past months.`])}${unit === 'EUR' ? ` ${t(['سعر اليورو من إمبارح.', 'The euro rate is from yesterday.'])}` : ''}</p>`;
-const footer = () => `<div class="foot s"><span>${t(['كل البيانات تجريبية، واللي بتضيفه بيتحفظ على المتصفح ده بس.', 'All data is sample data. What you add is saved in this browser only.'])}</span>${data.tx.some(x => !x.sample || x.edits || x.del) ? `<button class="btn t" data-reset>${t(['رجّع البيانات التجريبية', 'Restore the sample data'])}</button>` : ''}</div>`;
+const footer = () => `<div class="foot s"><span>${data.own ? t(['محفوظ على المتصفح ده بس. أسعار المعادن والعملات تجريبية.', 'Saved in this browser only. Metal and currency prices are samples.']) : t(['كل البيانات تجريبية، واللي بتضيفه بيتحفظ على المتصفح ده بس.', 'All data is sample data. What you add is saved in this browser only.'])} <a href="#landing" style="text-decoration:underline">${t(['صفحة التعريف', 'About Mahfazty'])}</a></span>${data.own || data.tx.some(x => !x.sample || x.edits || x.del) ? `<button class="btn t" data-reset>${t(['رجّع البيانات التجريبية', 'Restore the sample data'])}</button>` : ''}</div>`;
 
 const assetMatches = () => held().filter(a => (cat === 'all' || a.c === cat) && a.n.join(' ').toLowerCase().includes(q.trim().toLowerCase()));
 const assetList = () => {
+  if (!held().length) return nothing(t(['لسه مفيش أصول', 'No assets yet']), t(['أول أصل تضيفه هيظهر هنا.', 'The first asset you add appears here.']));
   const f = assetMatches(), by = sort === 'gain' ? (a, b) => (gainOf(b) || 0) - (gainOf(a) || 0) : (a, b) => val(b) - val(a);
   if (!f.length) return nothing(t(['مفيش أصل مطابق', 'No asset matches']), t(['جرّب كلمة تانية أو اختار الكل.', 'Try another word, or choose All.']));
   if (sort === 'gain') return `<section class="card">${f.sort(by).map(itemRow).join('')}</section>`;
@@ -230,6 +242,7 @@ function txMatches() {
 function txList() { return pounds(txListInPounds); }
 function txListInPounds() {
   const f = txMatches();
+  if (isEmpty() && !txDeleted) return nothing(t(['لسه مفيش معاملات', 'No transactions yet']), t(['أول أصل تضيفه هيتسجل هنا.', 'The first asset you add is recorded here.']), `<p style="margin-top:14px">${link('add-asset', t(['أضف أصل', 'Add an asset']))}</p>`);
   if (!f.length) return nothing(t(txDeleted ? ['مفيش معاملات محذوفة', 'No deleted transactions'] : ['مفيش معاملات مطابقة', 'No transactions match']), t(['جرّب كلمة تانية أو فترة أوسع.', 'Try another word or a wider period.']), `<p style="margin-top:14px"><button class="btn" data-clear>${t(['امسح الفلاتر', 'Clear filters'])}</button></p>`);
   const months = [...new Set(f.map(x => x.d.slice(0, 7)))];
   const whole = !txq.trim() && txType === 'all' && txCat === 'all' && txWhen !== 'range' && txWhen !== 'q' && !txDeleted;
@@ -273,7 +286,7 @@ const problemText = p => p.debt
   ? t([`مش هينفع، لأن سداد «${t(debtOf(p.debt).n)}» يوم ${date(p.tx.d)} هيبقى أكبر من المتبقي.`, `This can’t be saved: the ${date(p.tx.d)} repayment on “${t(debtOf(p.debt).n)}” would be more than what is owed.`])
   : t([`مش هينفع، لأن «${t(asset(p.asset).n)}» مش هيكفي معاملة يوم ${date(p.tx.d)}.`, `This can’t be saved: “${t(asset(p.asset).n)}” would not cover the ${date(p.tx.d)} transaction.`]);
 
-views.soon = () => nothing(t(['الشاشة دي لسه جاية', 'This screen is coming next']), t(['الجاهز دلوقتي: نظرة عامة، والأصول، والمعاملات، والأسواق، والتحليلات.', 'Ready now: the overview, assets, transactions, markets and analytics.']));
+views.soon = () => nothing(t(['الصفحة دي مش موجودة', 'This page does not exist']), t(['يمكن الرابط ناقص أو قديم.', 'The link may be incomplete or old.']), `<p style="margin-top:14px">${link('overview', t(['ارجع لنظرة عامة', 'Go to the overview']))}</p>`);
 
 // ---- Navigation and events --------------------------------------------
 const NAV = [['overview', ['نظرة عامة', 'Overview']], ['assets', ['الأصول', 'Assets']], ['transactions', ['المعاملات', 'Transactions']], ['markets', ['الأسواق', 'Markets']], ['analytics', ['التحليلات', 'Analytics']], ['assistant', ['المساعد', 'Assistant']], ['preferences', ['الإعدادات', 'Settings']]];
@@ -293,17 +306,19 @@ function route() {
   if (h === 'add-asset') return ['pickAsset', '', 'assets'];
   if (m('add-asset-')) return ['addAsset', m('add-asset-'), 'assets'];
   if (h.startsWith('new-') || h.startsWith('edit-') || h.startsWith('price-') || h.startsWith('balance-')) return ['record', h, h.startsWith('price-') || h.startsWith('balance-') ? 'assets' : 'transactions'];
+  if (OUTSIDE.includes(h)) return [h, '', h];
   return views[h] && ['overview', 'assets', 'transactions', 'markets', 'analytics', 'assistant', 'preferences'].includes(h) ? [h, '', h] : ['soon', '', h];
 }
 function render() {
-  const [view, arg, section] = route();
+  const [view, arg, section] = route(), outside = OUTSIDE.includes(section);
+  document.body.classList.toggle('out', outside);
   document.documentElement.lang = l ? 'en' : 'ar'; document.documentElement.dir = l ? 'ltr' : 'rtl';
   const logo = ['light', 'dark'].map(m => `<img class="${m}-only" src="logo/logo-compact-${l ? 'ltr' : 'rtl'}-${m}.svg" alt="محفظتى">`).join('');
   const nav = ([k, n]) => `<a href="#${k}"${section === k ? ' aria-current="page"' : ''}>${t(n)}</a>`;
-  $('.logo').innerHTML = logo;
-  $('.side').innerHTML = logo + NAV.map(nav).join('') + `<p class="s" style="padding:16px 14px">${t(['كل البيانات تجريبية', 'All data is sample data'])}</p>`;
+  $('.logo').innerHTML = outside ? `<a href="#landing">${logo}</a>` : logo;
+  $('.side').innerHTML = logo + NAV.map(nav).join('') + `<p class="s" style="padding:16px 14px">${data.own ? t(['أسعار المعادن والعملات تجريبية', 'Metal and currency prices are samples']) : t(['كل البيانات تجريبية', 'All data is sample data'])}</p>`;
   $('.tabs').innerHTML = NAV.slice(0, 5).map(nav).join('');
-  $('.extra').innerHTML = NAV.slice(5).map(([k, n]) => `<a class="btn t" href="#${k}"${section === k ? ' aria-current="page"' : ''} aria-label="${t(n)}">${ICON[k]}</a>`).join('');
+  $('.extra').innerHTML = outside ? (section === 'landing' ? `<a class="btn t" href="#sign-in">${t(['دخول', 'Sign in'])}</a>` : '') : NAV.slice(5).map(([k, n]) => `<a class="btn t" href="#${k}"${section === k ? ' aria-current="page"' : ''} aria-label="${t(n)}">${ICON[k]}</a>`).join('');
   $('#lang').textContent = l ? 'العربية' : 'English'; $('#lang').lang = l ? 'ar' : 'en';
   $('#theme').textContent = dark() ? t(['فاتح', 'Light']) : t(['داكن', 'Dark']);
   unit = prefs.base; veil = prefs.hide; charts = []; $('#view').innerHTML = views[view](arg); drawCharts();
@@ -320,7 +335,7 @@ function start() {
     if ('clear' in d) { txq = txFrom = txTo = ''; txType = txCat = txWhen = 'all'; txDeleted = false; refocus('#txfind'); }
     if (d.delete) { if (armed === d.delete) { armed = null; removeTx(d.delete); } else { armed = d.delete; refocus('[data-delete]'); } }
     if (d.restore) restoreTx(d.restore);
-    if ('reset' in d) { if (armed === 'reset') { armed = null; data = sampleData(); R = calculate(data); store(STORE); render(); say(t(['رجعت البيانات التجريبية', 'Sample data restored'])); } else { armed = 'reset'; b.textContent = t(['هيتمسح كل اللي أضفته. أكّد؟', 'This clears what you added. Confirm?']); } }
+    if ('reset' in d) { if (armed === 'reset') { armed = null; use(sampleData()); store(STORE); render(); say(t(['رجعت البيانات التجريبية', 'Sample data restored'])); } else { armed = 'reset'; b.textContent = t(['هيتمسح كل اللي أضفته. أكّد؟', 'This clears what you added. Confirm?']); } }
   });
   $('#view').addEventListener('input', e => {
     const v = e.target.value;
@@ -337,7 +352,7 @@ function start() {
     if (id === 'txfrom') { txFrom = v; $('#list').innerHTML = txList(); }
     if (id === 'txto') { txTo = v; $('#list').innerHTML = txList(); }
   });
-  wireForms(); wireInsights(); wireAssistant(); wirePreferences();
+  wireForms(); wireInsights(); wireAssistant(); wirePreferences(); wireWelcome();
   addEventListener('hashchange', () => { armed = null; form = null; render(); scrollTo(0, 0); $('#view').focus({ preventScroll: true }); });
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', render);
   let w = innerWidth; addEventListener('resize', () => { if (w !== innerWidth) { w = innerWidth; drawCharts(); } });

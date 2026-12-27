@@ -55,6 +55,7 @@ function signedBars(rows) {
 const table = (head, rows, caption) => `<table><caption class="sr">${caption}</caption><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([h, ...c]) => `<tr><th scope="row">${h}</th>${c.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 function changeSection() {
+  if (!SNAPSHOTS[rangeFrom]) return `<section class="card wide"><h2>${t(['إيه اللي غيّر صافي ثروتك؟', 'What changed your net worth?'])}</h2><p class="s">${noPast()}</p></section>`;
   const now = snapshot(data, TODAY), from = SNAPSHOTS[rangeFrom], e = explain(from, now, addedAfter(rangeFrom), lateFor(rangeFrom)), months = [];
   for (let i = rangeFrom; i < 12; i++) months.push(i);
   const base = MONEY_IN[rangeFrom], money_ = months.map(i => from.netWorth + (i === 11 ? addedAfter(rangeFrom) : MONEY_IN[i] - base));
@@ -87,6 +88,7 @@ function concentrationSection() {
 }
 
 function compareSection() {
+  if (!SNAPSHOTS.some(Boolean)) return '';
   const get = i => i === 11 ? snapshot(data, TODAY) : SNAPSHOTS[i], a = get(compareA), b = get(compareB);
   const options = now => [...SNAPSHOTS.keys(), 11].map(i => `<option value="${i}"${i === now ? ' selected' : ''}${i !== 11 && !SNAPSHOTS[i] ? ' disabled' : ''}>${snapshotName(i)}${i !== 11 && !SNAPSHOTS[i] ? t([' (مفيش لقطة)', ' (no snapshot)']) : ''}</option>`).join('');
   const cell = v => num(neg(round(v, 0))), diff = v => round(v, 0) ? num(sg(round(v, 0))) : num('0'), line = (n, x, y) => [n, cell(x), cell(y), diff(y - x)];
@@ -95,9 +97,9 @@ function compareSection() {
 }
 
 views.analytics = () => `<div class="hero"><div><h1>${t(['التحليلات', 'Analytics'])}</h1><p class="s">${t(['إيه اللي اتغيّر في ثروتك، وليه.', 'What changed in your wealth, and why.'])}</p>${rateNote()}</div></div>
-<div class="filters" style="margin-bottom:6px"><div class="seg" role="group" aria-label="${t(['الفترة', 'Period'])}">${Object.keys(RANGES).sort((a, b) => b - a).map(k => `<button data-range="${k}" aria-pressed="${rangeFrom === +k}">${t(RANGES[k])}</button>`).join('')}</div></div>
-<p class="s" style="margin-bottom:16px">${t(['اليوم والأسبوع محتاجين لقطات يومية، وهيظهروا لما تتجمع.', 'Day and week views need daily snapshots and will appear once there are some.'])}</p>
-<div class="cards">${changeSection()}${gainsSection()}<div class="stack">${concentrationSection()}${exposureSection()}</div>${compareSection()}</div>${footer()}`;
+${isEmpty() ? nothing(t(['لسه مفيش حاجة نحللها', 'Nothing to analyse yet']), t(['التحليلات بتبدأ من أول أصل تسجله.', 'Analytics start with the first asset you record.']), `<p style="margin-top:14px">${link('add-asset', t(['أضف أصل', 'Add an asset']))}</p>`) : `${SNAPSHOTS.some(Boolean) ? `<div class="filters" style="margin-bottom:6px"><div class="seg" role="group" aria-label="${t(['الفترة', 'Period'])}">${Object.keys(RANGES).sort((a, b) => b - a).map(k => `<button data-range="${k}" aria-pressed="${rangeFrom === +k}">${t(RANGES[k])}</button>`).join('')}</div></div>
+<p class="s" style="margin-bottom:16px">${t(['اليوم والأسبوع محتاجين لقطات يومية، وهيظهروا لما تتجمع.', 'Day and week views need daily snapshots and will appear once there are some.'])}</p>` : ''}
+<div class="cards">${changeSection()}${gainsSection()}<div class="stack">${concentrationSection()}${exposureSection()}</div>${compareSection()}</div>`}${footer()}`;
 
 function wireInsights() {
   $('#view').addEventListener('click', e => {

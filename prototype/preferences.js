@@ -21,7 +21,7 @@ ${card(['اللغة والعملة والمظهر', 'Language, currency and appe
 ${card(['الخصوصية', 'Privacy'], switchRow('hide', t(['إخفاء المبالغ', 'Hide amounts']), t(['نقط مكان الأرقام، لو حد جنبك. النسب بتفضل ظاهرة.', 'Dots in place of amounts when someone is nearby. Percentages stay visible.']), prefs.hide) + switchRow('assistant', t(['المساعد يستخدم بياناتك', 'Let the assistant use your data']), t(['هنا الحسابات على جهازك بس. في التطبيق هنستأذنك الأول، ونبعت الإجماليات بس.', 'Here it all stays on your device. The real app will ask first and send only totals.']), prefs.assistant))}
 ${card(['الإشعارات', 'Notifications'], Object.entries(NOTIFY).map(([k, [n, h]]) => switchRow('n-' + k, t(n), t(h), prefs.notify[k])).join('') + `<div class="note"><span>${t(['النموذج بيحفظ اختيارك، بس مش بيبعت إشعارات.', 'The prototype keeps your choice but does not send notifications.'])}</span></div>`)}
 ${card(['بياناتك المسجّلة', 'Your data'], `<p class="s" style="margin-bottom:12px">${t(['انسخ كل اللي سجلته واحفظه عندك. في التطبيق هينزل ملف.', 'Copy everything you recorded and keep it. The real app will give you a file.'])}</p><div class="act"><button class="btn" data-copy="csv">${t(['انسخ المعاملات كجدول', 'Copy transactions as a table'])}</button><button class="btn" data-copy="json">${t(['انسخ كل البيانات', 'Copy all data'])}</button></div><div id="copied"></div>`)}
-${card(['أمان الحساب', 'Account security'], [[['كلمة السر', 'Password']], [['التحقق بخطوتين', 'Two-step sign-in']], [['الأجهزة المفتوحة', 'Signed-in devices']]].map(([n]) => `<div class="set"><span class="lab">${t(n)}</span>${later(t(['مع تسجيل الدخول', 'Comes with sign-in']))}</div>`).join('') + `<p class="s">${t(['النموذج من غير حسابات، فمفيش كلمة سر هنا.', 'The prototype has no accounts, so there is no password here.'])}</p>`)}
+${card(['أمان الحساب', 'Account security'], [[['كلمة السر', 'Password']], [['التحقق بخطوتين', 'Two-step sign-in']], [['الأجهزة المفتوحة', 'Signed-in devices']]].map(([n]) => `<div class="set"><span class="lab">${t(n)}</span>${later(t(['مع تسجيل الدخول', 'Comes with sign-in']))}</div>`).join('') + `<p class="s">${t(['النموذج من غير حسابات، فمفيش كلمة سر هنا.', 'The prototype has no accounts, so there is no password here.'])} <a href="#sign-in" style="text-decoration:underline">${t(['شوف شكل شاشة الدخول', 'See the sign-in design'])}</a></p>`)}
 <section class="card wide"><h2>${t(['امسح كل حاجة', 'Delete everything'])}</h2><p>${t(['بيمسح اللي أضفته، والمحادثات، والإعدادات من المتصفح ده، ويرجّع البيانات التجريبية. مفيش رجوع بعدها.', 'Removes what you added, your conversations and your settings from this browser, and brings back the sample data. This can’t be undone.'])}</p><p style="margin-top:14px"><button class="btn d" data-wipe>${armed === 'wipe' ? t(['أكّد: امسح كل حاجة', 'Confirm: delete everything']) : t(['امسح كل حاجة', 'Delete everything'])}</button></p></section></div>`;
 };
 
@@ -59,7 +59,7 @@ function wirePreferences() {
       if (armed !== 'wipe') { armed = 'wipe'; return refocus('[data-wipe]'); }
       armed = null; for (const k of [STORE, PREFS, CHATS, 'theme', 'lang']) store(k);
       prefs = structuredClone(DEFAULTS); chats = { version: 1, current: null, next: 1, list: [] };
-      data = sampleData(); R = calculate(data); l = 0; delete document.documentElement.dataset.theme;
+      use(sampleData()); l = 0; delete document.documentElement.dataset.theme;
       location.hash = 'overview'; say(t(['اتمسح كل حاجة، ورجعت البيانات التجريبية', 'Everything was deleted and the sample data is back']));
     }
   });

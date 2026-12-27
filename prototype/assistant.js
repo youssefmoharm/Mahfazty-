@@ -11,7 +11,7 @@ const KIND = { fact: ['من بياناتك', 'From your data'], est: ['تقدي�
 const percent = x => num(fmt(x, 1) + '%');
 const amt = x => `${num(neg(round(x, 0)))} ${cur()}`;
 const signed = x => `${num(sg(round(x, 0)))} ${cur()}`;
-const monthChange = () => explain(SNAPSHOTS[10], snapshot(data, TODAY), addedAfter(10), lateFor(10));
+const monthChange = () => SNAPSHOTS[10] && explain(SNAPSHOTS[10], snapshot(data, TODAY), addedAfter(10), lateFor(10));
 const monthName11 = () => `${t(['آخر ', 'the end of '])}${MONTHS[l][10]}`;
 const estimateLine = () => { const v = sum(held().filter(a => statusOf(a) === 'est')); return v ? [['est', t([`منهم ${amt(v)} بتقديرك أنت، مش بسعر سوق.`, `${amt(v)} of your assets is your own estimate, not a market price.`])]] : []; };
 const staleLine = () => { const old = held().filter(a => statusOf(a) === 'old'); return old.length ? [['limit', t([`سعر ${old.map(a => esc(t(a.n))).join('، ')} مش محدّث.`, `The price of ${old.map(a => esc(t(a.n))).join(', ')} is not current.`])]] : []; };
@@ -22,12 +22,13 @@ const ANSWERS = {
   summary: () => {
     const e = monthChange(), big = cats().sort((a, b) => b.v - a.v)[0];
     return { say: [['fact', t([`صافي ثروتك ${amt(R.netWorth)}. عندك أصول بقيمة ${amt(R.totalAssets)} وعليك ${amt(R.totalDebts)}.`, `Your net worth is ${amt(R.netWorth)}. You own ${amt(R.totalAssets)} and owe ${amt(R.totalDebts)}.`])],
-      ['fact', t([`من ${monthName11()} لدلوقتي الفرق ${signed(e.change)}.`, `Since ${monthName11()} it has changed by ${signed(e.change)}.`])],
+      ...(e ? [['fact', t([`من ${monthName11()} لدلوقتي الفرق ${signed(e.change)}.`, `Since ${monthName11()} it has changed by ${signed(e.change)}.`])]] : []),
       ...(big ? [['fact', t([`أكبر نوع هو ${t(big.n)}: ${percent(big.v / R.totalAssets * 100)} من أصولك.`, `Your largest type is ${t(big.n).toLowerCase()}, at ${percent(big.v / R.totalAssets * 100)} of your assets.`])]] : []), ...estimateLine(), ...staleLine()],
     show: shareBars(), how: [[t(['إجمالي الأصول', 'Total assets']), amt(R.totalAssets)], [t(['ناقص الالتزامات', 'Minus liabilities']), amt(R.totalDebts)], [t(['صافي الثروة', 'Net worth']), amt(R.netWorth)]] };
   },
   month: () => {
-    const e = monthChange(), rows = e.cats.filter(c => Math.abs(c.gain) >= 1).sort((a, b) => b.gain - a.gain), top = rows[0], low = rows[rows.length - 1];
+    const e = monthChange(); if (!e) return { say: [['limit', noPast()]], show: '', how: [] };
+    const rows = e.cats.filter(c => Math.abs(c.gain) >= 1).sort((a, b) => b.gain - a.gain), top = rows[0], low = rows[rows.length - 1];
     return { say: [['fact', t([`صافي ثروتك اتغيّر ${signed(e.change)} من ${monthName11()}.`, `Your net worth has changed by ${signed(e.change)} since ${monthName11()}.`])],
       ['fact', t([`منهم ${signed(e.added)} فلوس أضفتها أو سحبتها، و${signed(e.market)} من السوق والأرباح.`, `${signed(e.added)} is money you added or took out, and ${signed(e.market)} is the market and income.`])],
       ...(e.late ? [['fact', t([`و${signed(e.late)} من معاملات سجلتها بتاريخ أقدم.`, `${signed(e.late)} comes from entries you recorded with earlier dates.`])]] : []),
@@ -44,7 +45,7 @@ const ANSWERS = {
     show: shareBars(), how: c.map(x => [t(x.n), `${amt(x.v)} ÷ ${amt(R.totalAssets)}`]) };
   },
   category: ({ c }) => {
-    const own = held().filter(a => a.c === c), v = sum(own), name = t(CATS[c][1]), g = monthChange().cats.find(x => x.k === c);
+    const own = held().filter(a => a.c === c), v = sum(own), name = t(CATS[c][1]), g = monthChange()?.cats.find(x => x.k === c);
     if (!v) return { say: [['fact', t([`معندكش ${name} متسجل.`, `You have no ${name.toLowerCase()} recorded.`])]], show: '', how: [] };
     return { say: [['fact', t([`عندك ${name} بقيمة ${amt(v)}، يعني ${percent(v / R.totalAssets * 100)} من أصولك.`, `You hold ${amt(v)} in ${name.toLowerCase()}, which is ${percent(v / R.totalAssets * 100)} of your assets.`])],
       ...(g && Math.abs(g.gain) >= 1 ? [['fact', t([`من ${monthName11()}، المكسب أو الخسارة عليه ${signed(g.gain)}.`, `Since ${monthName11()}, its gain or loss is ${signed(g.gain)}.`])]] : []),

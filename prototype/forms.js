@@ -56,7 +56,8 @@ const waiting = () => `<p class="s">${t(['اكتب البيانات، وهتشو
 
 // ---- Add an asset -----------------------------------------------------
 views.pickAsset = () => `<a class="back" href="#assets">${t(['كل الأصول', 'All assets'])}</a><h1>${t(['عايز تضيف إيه؟', 'What do you want to add?'])}</h1><p class="s" style="margin-bottom:20px">${t(['ابدأ بأقل تفاصيل، وكمّل الباقي في أي وقت.', 'Start with the least detail. The rest can wait.'])}</p>
-<div class="cats">${Object.keys(CATS).sort((a, b) => (a === 'cash' || a === 'gold' ? 0 : 1) - (b === 'cash' || b === 'gold' ? 0 : 1)).map(k => `<a class="cat" href="#add-asset-${k}">${dot(k)}${t(CATS[k][1])}</a>`).join('')}</div>
+${pickCategory()}`;
+const pickCategory = () => `<div class="cats">${Object.keys(CATS).sort((a, b) => (a === 'cash' || a === 'gold' ? 0 : 1) - (b === 'cash' || b === 'gold' ? 0 : 1)).map(k => `<a class="cat" href="#add-asset-${k}">${dot(k)}${t(CATS[k][1])}</a>`).join('')}</div>
 <p style="margin-top:20px">${t(['عليك فلوس لحد؟', 'Do you owe money?'])} <a class="back" href="#new-borrow">${t(['أضف التزام', 'Add a liability'])}</a></p>`;
 
 const ADD = {
@@ -241,12 +242,12 @@ const recordView = h => {
   if (!form) return views.transactions();
   if (form.kind === 'balance') return balanceView();
   settle();
-  const type = form.type, fixed = form.editing || h.startsWith('price-'), back = form.editing ? 'tx-' + form.editing : h.startsWith('price-') ? 'asset-' + form.v.a : 'transactions';
+  const type = form.type, missing = !form.editing && (CHOICES[type] ? !CHOICES[type]().length : type === 'repay' && !openDebts().length), fixed = form.editing || h.startsWith('price-'), back = form.editing ? 'tx-' + form.editing : h.startsWith('price-') ? 'asset-' + form.v.a : 'transactions';
   const title = form.editing ? t(['عدّل: ', 'Edit: ']) + typeName(type) : h.startsWith('price-') ? `${t(['حدّث سعر ', 'Update the price of '])}${esc(t(asset(form.v.a).n))}` : t(['سجّل معاملة', 'Record a transaction']);
   const openFields = () => { const a = asset(form.v.a), x = data.tx.find(y => y.id === form.editing); return quantity(['الكمية', 'Quantity']) + (x.price && !isPound(a) ? input('price', PRICE_NAME[a.u]) : '') + (isPound(a) ? '' : input('cost', ['دفعت فيه كام؟ (اختياري)', 'What did you pay? (optional)'])); };
   return `<a class="back" href="#${back}">${t(['رجوع', 'Back'])}</a><h1 style="margin-bottom:20px">${title}</h1><form novalidate>${fixed ? '' : `<div class="fields" style="margin-bottom:16px">${pick('type', ['حصل إيه؟', 'What happened?'], Object.keys(TYPES).map(k => [k, t(TYPES[k])]))}</div>`}
-<div class="fields two">${type === 'open' ? openFields() : RECORD[type]()}${input('d', ['التاريخ', 'Date'], { kind: 'date' })}${input('memo', ['ملاحظة (اختياري)', 'Note (optional)'], { kind: 'text' })}</div>
-<div class="preview" aria-live="polite">${recordPreview()}</div>${actions(form.editing ? t(['احفظ التعديل', 'Save changes']) : t(['سجّل', 'Save']), back)}</form>`;
+${missing ? `<div class="note"><span>${type === 'repay' ? t(['مفيش التزام عليك تسدده.', 'You have no liability to repay.']) : t(['لسه مفيش أصل مناسب للنوع ده.', 'You have no asset that fits this type yet.'])}</span></div><div class="act" style="margin-top:16px">${type === 'repay' ? link('new-borrow', t(['أضف التزام', 'Add a liability'])) : link('add-asset', t(['أضف أصل', 'Add an asset']))}</div></form>` : `<div class="fields two">${type === 'open' ? openFields() : RECORD[type]()}${input('d', ['التاريخ', 'Date'], { kind: 'date' })}${input('memo', ['ملاحظة (اختياري)', 'Note (optional)'], { kind: 'text' })}</div>
+<div class="preview" aria-live="polite">${recordPreview()}</div>${actions(form.editing ? t(['احفظ التعديل', 'Save changes']) : t(['سجّل', 'Save']), back)}</form>`}`;
 };
 
 /** Opens the form named by the address: new-…, edit-…, price-… or balance-…. */
