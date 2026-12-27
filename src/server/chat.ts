@@ -35,23 +35,24 @@ type Wire = { role: string; content: string | null; tool_calls?: { id: string; t
 export class Spent extends Error {}
 
 /** One request, streamed. Moves to the next model when one is busy or used up, as long as nothing has been shown yet. */
-async function* ask(messages: Wire[], tools: boolean, state: { model: number }, signal: AbortSignal): AsyncGenerator<{ text: string } | { calls: Call[] }> {
+async function* ask(messages: Wire[], tools: 'auto' | 'required' | null, state: { model: number }, signal: AbortSignal): AsyncGenerator<{ text: string } | { calls: Call[] }> {
   let spent = true, last = '';
-  for (; state.model < MODELS.length; state.model++) {
+  models: for (; state.model < MODELS.length; state.model++) {
     const model = MODELS[state.model]!, r = await fetch(`${process.env.GROQ_API_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`, {
       method: 'POST', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(40000)]), headers: { authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ model, messages, stream: true, temperature: 0.3, max_completion_tokens: 900, ...(tools ? { tools: TOOLS, tool_choice: 'auto' } : {}), ...(model.includes('gpt-oss') ? { reasoning_effort: 'low', include_reasoning: false } : { reasoning_effort: 'none' }) }),
+      body: JSON.stringify({ model, messages, stream: true, temperature: 0.3, max_completion_tokens: 900, ...(tools ? { tools: TOOLS, tool_choice: tools } : {}), ...(model.includes('gpt-oss') ? { reasoning_effort: 'low', include_reasoning: false } : { reasoning_effort: 'none' }) }),
     }).catch(e => { if (signal.aborted) throw e; last = 'no connection'; return null; });
     if (!r?.ok || !r.body) { if (r) { last = `${model} answered ${r.status}`; await r.body?.cancel(); } if (r?.status !== 429) spent = false; continue; }
-    const calls: Call[] = [], reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buffer = '';
+    const calls: Call[] = [], reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buffer = '', given = false;
     for (;;) {
       const { done, value } = await reader.read(); if (done) break;
       buffer += value; const lines = buffer.split('\n'); buffer = lines.pop()!;
       for (const line of lines) {
         if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
         const x = JSON.parse(line.slice(5)) as { error?: { message?: string }; choices?: { delta?: { content?: string | null; tool_calls?: { index: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
-        if (x.error) throw new Error('the model stopped halfway');
-        const d = x.choices?.[0]?.delta; if (d?.content) yield { text: d.content };
+        // A tool call written badly ends the stream with an error. The next model may still manage.
+        if (x.error) { await reader.cancel().catch(() => {}); if (given) throw new Error('the model stopped halfway'); spent = false; last = `${model} stopped halfway`; continue models; }
+        const d = x.choices?.[0]?.delta; if (d?.content) { given = true; yield { text: d.content }; }
         for (const c of d?.tool_calls ?? []) { const at = (calls[c.index] ??= { id: '', name: '', args: '' }); at.id ||= c.id ?? ''; at.name ||= c.function?.name ?? ''; at.args += c.function?.arguments ?? ''; }
       }
     }
@@ -88,7 +89,7 @@ export async function* reply(w: World, question: string, signal: AbortSignal): A
   // Figures from today's part of the conversation still hold; older ones have to be looked up again.
   for (const m of w.said) if (m.role === 'assistant' && m.date === w.today) known.add(m.content);
   const messages: Wire[] = [{ role: 'system', content: systemPrompt({ ...w, reply: languageOf(question, w.lang) }) }, ...recent(w.said, w.today), { role: 'user', content: question }], pick = { model: 0 };
-  let shown = false, held = 0, redone = false;
+  let shown = false, held = 0, redone = false, tools: 'auto' | 'required' = 'auto';
 
   async function* use(c: Call): AsyncGenerator<Piece, string> {
     let a: Record<string, unknown>; try { a = JSON.parse(c.args || '{}') ?? {}; } catch { return '{"error":"not understood"}'; }
@@ -113,10 +114,10 @@ export async function* reply(w: World, question: string, signal: AbortSignal): A
   for (let round = 0; round < 5; round++) {
     const gate = new Gate(known), list: Call[] = []; let own = '';
     const show = (out: string): Piece[] => { shown ||= !!out.trim(); return out ? [{ text: out }] : []; };
-    for await (const x of ask(messages, round < 4, pick, signal)) { if ('calls' in x) list.push(...x.calls); else { own += x.text; yield* show(gate.push(x.text)); } }
+    for await (const x of ask(messages, round < 4 ? tools : null, pick, signal)) { if ('calls' in x) list.push(...x.calls); else { own += x.text; yield* show(gate.push(x.text)); } }
     yield* show(gate.end());
-    if (!list.length && gate.held.length && !redone && round < 4) { redone = true; shown = false; held = 0; yield { redo: true }; messages.push({ role: 'assistant', content: own }, { role: 'system', content: redoNote(gate.held) }); continue; }
-    held += gate.held.length; if (!list.length) break;
+    if (!list.length && gate.held.length && !redone && round < 4) { redone = true; tools = 'required'; shown = false; held = 0; yield { redo: true }; messages.push({ role: 'assistant', content: own }, { role: 'system', content: redoNote(gate.held) }); continue; }
+    tools = 'auto'; held += gate.held.length; if (!list.length) break;
     if (own.trim()) yield { text: '\n' };
     messages.push({ role: 'assistant', content: own || null, tool_calls: list.map(c => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.args || '{}' } })) });
     for (const c of list) messages.push({ role: 'tool', tool_call_id: c.id, content: yield* use(c) });

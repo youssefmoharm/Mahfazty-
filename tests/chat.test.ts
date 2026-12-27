@@ -27,7 +27,7 @@ describe('what the model is told', () => {
 
 const line = (delta: object) => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`, call = (name: string, args: object, id = 'c1') => { const s = JSON.stringify(args); return line({ tool_calls: [{ index: 0, id, function: { name, arguments: s.slice(0, 5) } }] }) + line({ tool_calls: [{ index: 0, function: { arguments: s.slice(5) } }] }); };
 describe('a reply', () => {
-  const sent: { model: string; messages: { role: string; content: string }[] }[] = [];
+  const sent: { model: string; tool_choice?: string; messages: { role: string; content: string }[] }[] = [];
   const models = (...answers: (string | number)[]) => { sent.length = 0; vi.stubGlobal('fetch', async (_: string, o: { body: string }) => { sent.push(JSON.parse(o.body)); const a = answers.shift()!; return typeof a === 'number' ? new Response('{}', { status: a }) : new Response(`${a}data: [DONE]\n\n`); }); };
   const world = (x: Partial<World> = {}): World => ({ lang: 'en', today: '2026-12-27', said: [], memory: true, memories: [], lookUp: async asks => asks.map(() => ({ title: 'Net worth', big: '1,132,500 EGP', rows: [], href: '/' })), past: async () => [], remember: async () => true, ...x });
   const run = async (w: World, q = 'hello') => { const out: Piece[] = []; for await (const p of reply(w, q, new AbortController().signal)) out.push(p); return { out, text: out.map(p => ('text' in p ? p.text : '')).join('') }; };
@@ -38,9 +38,10 @@ describe('a reply', () => {
   });
   test('an answer that skipped the look-up is taken back and given again with real figures', async () => {
     models(line({ content: 'Hello. You have 5,555,555 EGP.' }), call('look_up', { asks: [{ topic: 'net_worth' }] }), line({ content: 'You have 1,132,500 EGP.' })); const r = await run(world()), at = r.out.findIndex(p => 'redo' in p);
-    expect(at).toBeGreaterThan(0); expect(r.out.slice(at).map(p => ('text' in p ? p.text : '')).join('')).toBe('You have 1,132,500 EGP.'); expect(sent[1]!.messages.at(-1)!.content).toContain('5,555,555');
+    expect(at).toBeGreaterThan(0); expect(r.out.slice(at).map(p => ('text' in p ? p.text : '')).join('')).toBe('You have 1,132,500 EGP.'); expect(sent[1]!.messages.at(-1)!.content).toContain('5,555,555'); expect(sent.map(x => x.tool_choice)).toEqual(['auto', 'required', 'auto']);
   });
   test('moves to the next model when one is used up, and says so when all are', async () => { models(429, 500, line({ content: 'Hi.' })); expect((await run(world())).text).toBe('Hi.'); expect(new Set(sent.map(s => s.model)).size).toBe(3); models(429, 429, 429); await expect(run(world())).rejects.toBeInstanceOf(Spent); models(429, 500, 500); await expect(run(world())).rejects.not.toBeInstanceOf(Spent); });
+  test('a tool call that breaks in the stream goes to the next model', async () => { models('data: {"error":{"message":"Failed to call a function"}}\n\n', line({ content: 'Hi.' })); expect((await run(world())).text).toBe('Hi.'); });
   test('an old figure from last month is not repeated as today’s', async () => { models(line({ content: 'You have 900,000 EGP.' }), line({ content: 'You have 900,000 EGP.' })); expect((await run(world({ said: [{ role: 'assistant', content: 'You have 900,000 EGP.', date: '2026-11-20' }] }))).text).not.toContain('900,000'); });
   test('remembers what the person said, and nothing when memory is off', async () => {
     const kept: string[] = [], remember = async (n: string) => { kept.push(n); return true; }; models(call('remember', { note: 'Saving for a flat' }), line({ content: 'Noted.' })); expect((await run(world({ remember }), 'I am saving for a flat')).out).toContainEqual({ noted: 'Saving for a flat' });
