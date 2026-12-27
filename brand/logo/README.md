@@ -1,6 +1,6 @@
 # Logo
 
-MOHARM's design, redrawn as vectors. The Arabic name is written محفظتى, without dots under the last letter, everywhere the brand appears.
+MOHARM's design, redrawn as vectors and recoloured from navy to aubergine. The Arabic name is written محفظتى, without dots under the last letter, everywhere the brand appears.
 
 - `logo-full-*`: symbol, Arabic name and MAHFAZTY.
 - `logo-compact-rtl-*` and `logo-compact-ltr-*`: symbol and Arabic name, for app headers in Arabic and English.

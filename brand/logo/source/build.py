@@ -30,7 +30,7 @@ def outlined():
  return o
 AR=outlined()
 ar=lambda c:f'<path d="{AR}" fill="{c}"/>'+''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}"/>' for x,y,r in D)
-N,W,B,G='#0B1F44','#F7F8FA','#6EA0F0','#D4AF6B'
+N,W,B,G='#3A2430','#F6F4F1','#DAB3C3','#D4AF6B'
 def w(n,b,box):open(os.path.join(OUT,n+'.svg'),'w').write(svg(b,box))
 g=lambda t,b:f'<g transform="{t}">{b}</g>'
 bar=lambda x,c:f'<rect x="{x}" y="10" width="3.500" height="198" fill="{c}"/>'
@@ -43,6 +43,6 @@ for th,c in(('light',N),('dark',W)):
  w(f'logo-compact-ltr-{th}',m+bar(341,c)+g('translate(384 39)',ar(c)),'10.500 10 910.500 200')
  w(f'logo-compact-rtl-{th}',g('translate(-7 39)',ar(c))+bar(576,c)+g('translate(617 0)',m),'0 10 908 200')
 w('mark-flat-light',flat(N,G,N),M);w('mark-flat-dark',flat(B,G,G),M)
-w('mark-one-color-navy',flat(N,N,N),M);w('mark-one-color-white',flat(W,W,W),M)
+w('mark-one-color-aubergine',flat(N,N,N),M);w('mark-one-color-white',flat(W,W,W),M)
 w('mark-small-light',flat(N,G,N,True),M);w('mark-small-dark',flat(B,G,G,True),M)
 for th,bg in(('light','#FFFFFF'),('dark',N)): w(f'app-icon-{th}',f'<rect width="512" height="512" rx="116" fill="{bg}"/>'+g('translate(80 129) scale(1.168)',mark(th)),'0 0 512 512')
