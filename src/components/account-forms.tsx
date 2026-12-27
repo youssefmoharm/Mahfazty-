@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { startTransition, useActionState } from 'react';
 import { begin, changePassword, deleteAccount, resetPassword, saveSettings, sendCode, signIn, signUp, verify, type FormState } from '@/app/actions/account';
 import { CONSENT, CURRENCY, tr, type Lang, type Pair } from '@/lib/i18n';
 import { CURRENCIES } from '@/lib/types';
@@ -42,7 +42,9 @@ export function BeginForm({ lang }: { lang: Lang }) {
 }
 export function SettingsForm({ lang, name, base, hide }: { lang: Lang; name: string; base: string; hide: boolean }) {
   const t = tr(lang), [s, act, pending] = useActionState(saveSettings, {});
-  return <form action={act}><div className="set"><label htmlFor="name">{t(['الاسم', 'Name'])}</label><input id="name" name="name" defaultValue={name} maxLength={60} autoComplete="given-name" /></div>
+  // Sent by hand because React empties a form after its action, which would put the old choices back.
+  const send = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(() => act(data)); };
+  return <form onSubmit={send}><div className="set"><label htmlFor="name">{t(['الاسم', 'Name'])}</label><input id="name" name="name" defaultValue={name} maxLength={60} autoComplete="given-name" /></div>
     <div className="set"><label htmlFor="base">{t(['العملة الأساسية', 'Base currency'])}</label><Base lang={lang} value={base} /></div>
     <div className="set"><div><label htmlFor="hide">{t(['إخفاء المبالغ', 'Hide amounts'])}</label><p className="s">{t(['نقط مكان الأرقام، لو حد جنبك.', 'Dots in place of amounts when someone is nearby.'])}</p></div><input id="hide" name="hide" type="checkbox" defaultChecked={hide} /></div>
     <div className="act" style={{ marginTop: 12, alignItems: 'center' }}><button className="btn p" disabled={pending}>{t(['احفظ', 'Save'])}</button><Note s={s} /></div></form>;

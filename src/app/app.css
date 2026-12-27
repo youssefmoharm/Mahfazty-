@@ -1,5 +1,5 @@
 /* Layout and components, following the approved prototype. Colours and type come from brand.css, which is generated. */
-.dark-only{display:none}
+.light-only{display:block}.dark-only{display:none}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .dark-only{display:block}:root:not([data-theme=light]) .light-only{display:none}}
 [data-theme=dark] .dark-only{display:block}[data-theme=dark] .light-only{display:none}
 *{box-sizing:border-box;min-width:0}
@@ -14,7 +14,7 @@ a{color:inherit;text-decoration:none}button,input,select{font:inherit;color:inhe
 .main{flex:1;padding:16px 16px 100px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.top img{width:128px}.tools{display:flex;gap:8px;margin-inline-start:auto}
 .btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface);font-weight:700;cursor:pointer}.btn.p{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.btn.t{border-color:var(--border);font-weight:600;padding:0 14px;font-size:14px}
 .tabs{position:fixed;inset:auto 0 0;display:flex;background:var(--surface);border-top:1px solid var(--border);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:2}.tabs a{flex:1;display:grid;place-items:center;min-height:46px;border-radius:10px;font-size:13px;font-weight:600;color:var(--text-secondary)}
-.s{color:var(--text-secondary);font-size:14px}.big{font-size:36px}.big small{font:600 16px Figtree,Cairo;color:var(--text-secondary)}.n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.s{color:var(--text-secondary);font-size:14px}.big{font-size:36px}.big small{font:600 16px Figtree,Cairo;color:var(--text-secondary)}.n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}.m{unicode-bidi:isolate;white-space:nowrap}
 .up,.down{font-weight:600}.up{color:var(--success)}.down{color:var(--danger)}.up::before,.down::before{content:"";display:inline-block;border:5px solid transparent;margin-inline-end:5px}.up::before{border-bottom:7px solid;border-top:0}.down::before{border-top:7px solid;border-bottom:0}
 .hero,.cards{display:grid;gap:20px;margin-bottom:20px}.tot{display:flex;flex-wrap:wrap;gap:12px 32px}.tot b{display:block;font-size:20px;line-height:1.4;color:var(--text-primary)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px}
@@ -77,7 +77,7 @@ details.more{border-top:1px solid var(--border);padding-top:4px}summary{min-heig
 .dash{display:grid;background:linear-gradient(215deg,#1C3029,transparent 38%),var(--background);color:var(--text-primary);border-radius:24px;box-shadow:0 18px 40px #0a1f1a33;overflow:hidden}.rail{display:none}.face{padding:22px}.tw{font-size:17px;margin-top:14px}
 @media(min-width:560px){.dash{grid-template-columns:168px 1fr}.rail{display:grid;gap:6px;align-content:start;padding:24px 12px;border-inline-end:1px solid var(--border)}.rail img{width:64px;margin:0 auto 18px}.rail span{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid transparent;font-size:15px;font-weight:600}.rail .on{background:linear-gradient(100deg,var(--nav-active),var(--nav-active-end));border-color:var(--nav-active-border)}}
 @media(min-width:1000px){.out section.lead{padding-top:48px;grid-template-columns:1fr 1.15fr;gap:48px}}
-.side .light-only{display:block}[dir=rtl] .lead h1{font-size:clamp(30px,3.4vw,46px)}
+[dir=rtl] .lead h1{font-size:clamp(30px,3.4vw,46px)}
 /* Additions for the app */
 a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center}.btn.p:hover{background:var(--primary-hover)}.btn[disabled]{opacity:.6;cursor:progress}
 .side form,.tools form{margin:0}.side .foot{position:absolute;inset:auto 16px 20px}.act form,.inline{max-width:none;display:inline}

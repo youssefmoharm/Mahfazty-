@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FollowMarket, Rename } from '@/components/buttons';
+import { Sources } from '@/components/sources';
 import { Chip, Gain, Num, TxRow, categoryName, newest, statusOf } from '@/components/ui';
 import { CURRENCY, FORM, dateText, priceName, purityName, type Pair } from '@/lib/i18n';
 import { D, isPound } from '@/lib/ledger';
 import { openBook } from '@/server/book';
 
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params, { portfolio, market, totals, f, view, today } = await openBook(), { t } = f, h = totals.holdings.find(x => x.asset.id === id);
+  const { id } = await params, book = await openBook(), { portfolio, market, totals, f, view, today } = book, { t } = f, h = totals.holdings.find(x => x.asset.id === id);
   if (!h) notFound();
   const { asset: a, position: p } = h, pound = isPound(a), status = statusOf(h, today), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null);
   const symbol = a.category === 'cash' ? (a.currency as 'USD') : a.category === 'gold' || a.category === 'silver' ? a.category : null, avg = p.cost && p.quantity.gt(0) && a.unit !== 'own' ? p.cost.div(p.quantity) : null, purity = purityName(a);
@@ -34,5 +35,6 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
       {a.form === 'jewellery' ? <div className="note"><span>{t(['المصنعية مش محسوبة، لأنها غالبًا مش بترجع عند البيع.', 'Making charges are left out, because you usually don’t get them back when you sell.'])}</span></div> : null}
       {h.source === 'market' && a.category === 'gold' ? <div className="note"><span>{t(['تقدير من السعر العالمي. تقدر تكتب سعر المحل من «حدّث السعر».', 'Estimated from the world price. Use “Update price” to enter a shop price.'])}</span></div> : null}</section>
       <section className="card"><h2>{t(['المعاملات', 'Transactions'])}</h2>{list.map(x => <TxRow key={x.id} x={x} p={portfolio} f={f} totals={totals} />)}</section></div>
+    <Sources book={book} />
   </>;
 }

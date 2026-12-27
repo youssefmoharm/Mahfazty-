@@ -14,10 +14,10 @@ export function auth() {
   return (instance ??= createNeonAuth({ baseUrl, cookies: { secret, sessionDataTtl: 300 } }));
 }
 
-/** During the private test only listed addresses can use the app. An empty list opens it to everyone. */
+/** During the private test only listed addresses can use the app. No list lets nobody in, and * lets everyone in. */
 export function invited(email: string) {
   const list = (process.env.ALLOWED_EMAILS ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-  return !list.length || list.includes(email.trim().toLowerCase());
+  return list.includes('*') || list.includes(email.trim().toLowerCase());
 }
 
 export interface Account { id: string; email: string }

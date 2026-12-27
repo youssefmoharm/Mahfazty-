@@ -39,7 +39,7 @@ export function NetWorthChart({ points, today, lang, hide, plain }: { points: Po
         </svg>
         {on ? <div className="tip" dir={lang === 'ar' ? 'rtl' : 'ltr'} style={{ left: Math.max(0, Math.min(w - 190, X(on) - 95)) }}>{dateText(on.date, lang)}: {on.label}</div> : null}
       </div>
-      <div className="mon"><span>{dateText(first.date, lang)}</span>{s.length > 1 ? <span>{dateText(last.date, lang)}</span> : null}</div>
+      <div className="mon"><bdi>{dateText(first.date, lang)}</bdi>{s.length > 1 ? <bdi>{dateText(last.date, lang)}</bdi> : null}</div>
       {gaps.length ? <p className="s">{t(['المتقطع: أيام مفيش ليها سجل.', 'Dashed: days with no record.'])}</p> : null}
     </>
   );

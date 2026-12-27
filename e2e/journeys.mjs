@@ -1,0 +1,88 @@
+// What people do once they are inside. Prices in these journeys: gold 6,000 a pure gram, dollar 50, euro 55.
+import assert from 'node:assert/strict';
+
+export default async function journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main }) {
+  const { page } = a, form = page.locator('main form').last();
+  const worth = async want => { await page.goto('/overview'); const s = await page.locator('.hero .big').innerText(); assert.ok(s.includes(want), `net worth is ${s}, expected ${want}`); };
+  const pick = name => page.getByRole('button', { name, exact: true }).click(), save = () => form.locator('.act button.p').click();
+  const fill = async values => { for (const [k, v] of Object.entries(values)) { const x = page.locator(`#f-${k}`); (await x.evaluate(e => e.tagName)) === 'SELECT' ? await x.selectOption(/^[0-9a-f-]{36}$|^[A-Z]{3}$|^$/.test(v) ? v : { label: v }) : await x.fill(v); } };
+  const add = async (kind, picks, values, more) => { await page.goto(`/assets/new/${kind}`); for (const p of picks) await pick(p); if (more) await page.locator('form details summary').click(); await fill(values); await save(); await page.waitForURL(/\/assets\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
+  const record = async (type, values) => { await page.goto(`/transactions/new?type=${type}`); await fill(values); await save(); await page.waitForURL(/\/transactions\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
+  let gold, sale, first;
+
+  await step('cash, gold and dollars add up', async () => {
+    await page.goto('/assets/new/cash'); await save(); await page.locator('.err').first().waitFor();
+    await add('cash', [], { quantity: '١٠٠٬٠٠٠', name: 'التوفير' }); await worth('100,000');
+    await page.goto('/assets/new/gold'); await pick('مشغولات'); await page.locator('#f-quantity').fill('10'); await page.getByText('152,500').first().waitFor(); await shot(page, 'gold-form');
+    gold = await add('gold', ['مشغولات'], { quantity: '10', cost: '40000' }, true); await has(page, '52,500', '12,500', 'MetalCharts', 'المصنعية'); await worth('152,500');
+    await add('cash', ['دولار'], { quantity: '1000', name: 'دولارات' }); await worth('202,500');
+    await add('real_estate', [], { name: 'شقة المعادي', price: '2000000', own: '50' }, true); await worth('1,202,500');
+  });
+  await step('buying, selling, borrowing, repaying and moving money', async () => {
+    await page.goto('/transactions'); first = await page.locator('main a[href^="/transactions/"]', { hasText: 'التوفير' }).first().getAttribute('href');
+    await record('buy', { assetId: gold, quantity: '10', amount: '50000', accountId: 'التوفير' }); await worth('1,205,000');
+    sale = await record('sell', { assetId: gold, quantity: '5', amount: '27000', accountId: 'التوفير' }); await has(page, '4,500'); await worth('1,205,750');
+    await record('borrow', { name: 'قرض البنك', amount: '30000' }); await worth('1,175,750');
+    await record('repay', { amount: '10000', accountId: 'التوفير' }); await worth('1,175,750');
+    await add('cash', [], { quantity: '1000', name: 'المحفظة' }); await worth('1,176,750');
+    await record('transfer', { assetId: 'التوفير', toAssetId: 'المحفظة', amount: '5000' }); await has(page, 'مش بيتحسب فلوس جديدة'); await worth('1,176,750');
+  });
+  await step('selling more than you hold is refused', async () => {
+    await page.goto('/transactions/new?type=sell'); await fill({ assetId: gold, quantity: '500', amount: '1' }); await save(); await page.locator('.err').first().waitFor(); assert.match(page.url(), /new/);
+  });
+  await step('editing, deleting and restoring keep a history', async () => {
+    await page.goto(`/transactions/${sale}/edit`); await shot(page, 'edit'); await fill({ amount: '28000' }); await save(); await page.waitForURL(`**/transactions/${sale}`); await page.getByText('اتعدلت').waitFor(); await has(page, '27,000', '5,500'); await worth('1,177,750');
+    await page.goto(`/transactions/${sale}`); await page.getByRole('button', { name: 'احذف' }).click(); await page.getByRole('button', { name: 'أكّد الحذف' }).click(); await page.getByRole('button', { name: 'رجّع المعاملة' }).waitFor(); await worth('1,176,000');
+    await page.goto('/transactions?deleted=1'); await has(page, '28,000');
+    await page.goto(`/transactions/${sale}`); await page.getByRole('button', { name: 'رجّع المعاملة' }).click(); await page.getByRole('button', { name: 'احذف' }).waitFor(); await worth('1,177,750');
+    await page.goto(`/transactions/${sale}`); await has(page, 'اتحذفت', 'رجعت'); await shot(page, 'transaction');
+    await page.goto(first); await page.getByRole('button', { name: 'احذف' }).click(); await page.getByRole('button', { name: 'أكّد الحذف' }).click(); await page.locator('.err').waitFor(); await worth('1,177,750');
+  });
+  await step('a price of your own replaces the market price until you go back', async () => {
+    await page.goto(`/transactions/new?type=value&asset=${gold}`); await fill({ price: '5000' }); await save(); await page.waitForURL(`**/assets/${gold}`); await has(page, '75,000', 'سعر كتبته أنت'); await worth('1,174,000');
+    await page.goto(`/assets/${gold}`); await page.getByRole('button', { name: 'ارجع لسعر السوق' }).click(); await page.getByText('MetalCharts').waitFor(); await worth('1,177,750');
+  });
+  await step('daily records drive the chart and the change', async () => {
+    const { rows: [me] } = await owner.query("select user_id from app.profiles where display_name = 'منى'");
+    for (let i = 40; i > 0; i--) await owner.query("insert into app.snapshots (user_id, on_date, net_worth, total_assets, total_liabilities, contributed, categories, prices, missing) values ($1,$2,$3::numeric,$3,0,1000000,'{}',$4,'[]')", [me.user_id, day(-i), 1100000 + (40 - i) * 1800 + (i % 5) * 900, JSON.stringify({ USD: '49' })]);
+    const r = await fetch(`${site}/api/cron/daily`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }), out = await r.json(); assert.equal(out.snapshots.saved, 1, JSON.stringify(out)); console.log('     prices:', JSON.stringify(out.prices));
+    const again = await (await fetch(`${site}/api/cron/daily`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })).json(); assert.equal(again.snapshots.saved, 0);
+    await page.goto('/overview'); await has(page, 'آخر أسبوع', 'آخر شهر'); await shot(page, 'overview-dark');
+    await page.goto('/assets'); await has(page, 'قرض البنك', 'شقة المعادي'); await shot(page, 'assets'); await page.goto(`/assets/${gold}`); await shot(page, 'asset'); await page.goto('/transactions'); await shot(page, 'transactions');
+  });
+  await step('theme, language, base currency and hidden amounts', async () => {
+    await page.goto('/overview'); await page.click('button[name=theme]'); await page.locator('html[data-theme=light]').waitFor(); await shot(page, 'overview-light');
+    await page.click('button[name=lang]'); await page.locator('html[lang=en]').waitFor(); await has(page, 'Net worth', 'Total liabilities'); await shot(page, 'overview-en');
+const left = (await main(page)).replace(/منى|التوفير|المحفظة|دولارات|شقة المعادي|قرض البنك|العربية|ذهب عيار 21 مشغولات/g, '').match(/.*[\u0600-\u06ff].*/g); assert.equal(left, null, `Arabic left in the English page: ${left}`);
+    await page.goto('/settings'); await shot(page, 'settings'); await page.selectOption('#base', 'USD'); await page.click('main form button.p'); await page.getByText('Saved.').waitFor(); await page.goto('/overview'); await has(page, 'Converted at');
+    await page.goto('/settings'); await page.check('#hide'); await page.click('main form button.p'); await page.getByText('Saved.').waitFor(); await page.goto('/overview'); await has(page, '••••'); await shot(page, 'hidden');
+    const html = await page.content(); assert.ok(!html.includes('1177750') && !html.includes('1,177,750'), 'a hidden amount is still in the page');
+  });
+  await step('a session is renewed when its short-lived copy runs out', async () => {
+    const left = (await a.context.cookies()).filter(c => !/session_data|local\./.test(c.name)); await a.context.clearCookies(); await a.context.addCookies(left);
+    assert.equal((await page.goto('/assets')).status(), 200); assert.match(page.url(), /\/assets$/);
+  });
+  await step('a second person, on a phone, sees nothing of the first', async () => {
+    const p = b.page; await p.goto('/'); await shot(p, 'phone-landing'); await join(p, 'karim@example.com', 'USD'); await has(p, 'محفظتك فاضية');
+    assert.equal((await p.goto(`/assets/${gold}`)).status(), 404); assert.equal((await p.goto(`/transactions/${sale}`)).status(), 404); assert.equal((await p.goto(`/transactions/${sale}/edit`)).status(), 404);
+    await p.goto('/transactions'); await has(p, 'لسه مفيش معاملات');
+    const copy = await (await b.context.request.get('/api/export')).text(); assert.ok(!copy.includes('شقة المعادي') && copy.includes('karim'));
+    assert.ok((await (await a.context.request.get('/api/export')).text()).includes('شقة المعادي'));
+    await p.goto('/assets/new/cash'); await p.fill('#f-quantity', '5000'); await p.fill('#f-name', 'كاش'); await p.locator('main form .act button.p').click(); await p.waitForURL(/assets\/[0-9a-f-]{36}$/);
+    for (const u of ['/overview', '/assets', '/transactions', '/transactions/new', '/settings']) { await p.goto(u); await shot(p, `phone${u.replaceAll('/', '-')}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${u} scrolls sideways on a phone`); }
+  });
+  await step('sign out, forgotten password, and back in', async () => {
+    const p = b.page; await p.goto('/settings'); await p.getByRole('button', { name: 'تسجيل الخروج' }).click(); await p.waitForURL(`${site}/`); await p.goto('/overview'); assert.match(p.url(), /sign-in/);
+    await p.goto('/forgot-password'); await p.fill('#email', 'karim@example.com'); await p.click('.fields button'); await p.waitForURL('**/reset-password?**');
+    await p.fill('#code', auth.codes['karim@example.com']); await p.fill('#password', 'another long phrase'); await p.click('.fields button'); await p.waitForURL('**/sign-in?reset=1');
+    await p.fill('#email', 'karim@example.com'); await p.fill('#password', 'a long pass phrase'); await p.click('.fields button'); await p.locator('.err').waitFor();
+    await p.fill('#password', 'another long phrase'); await p.click('.fields button'); await p.waitForURL('**/overview');
+    await p.goto('/settings'); await p.fill('#current', 'wrong wrong wrong'); await p.fill('#next', 'a third long phrase'); await p.getByRole('button', { name: 'غيّر كلمة السر' }).click(); await p.locator('.err').waitFor();
+    await p.fill('#current', 'another long phrase'); await p.fill('#next', 'a third long phrase'); await p.getByRole('button', { name: 'غيّر كلمة السر' }).click(); await p.locator('.good').waitFor();
+  });
+  await step('deleting an account removes that person’s records and nobody else’s', async () => {
+    const p = b.page; await p.goto('/settings'); await p.getByText('امسح حسابي وكل بياناتي').click(); await p.fill('#password', 'wrong wrong wrong'); await p.getByRole('button', { name: 'امسح كل حاجة' }).click(); await p.locator('.err').waitFor();
+    await p.fill('#password', 'a third long phrase'); await p.getByRole('button', { name: 'امسح كل حاجة' }).click(); await p.waitForURL('**/goodbye'); await p.goto('/overview'); assert.match(p.url(), /sign-in/);
+    const { rows: [n] } = await owner.query('select (select count(*) from app.profiles)::int people, (select count(distinct user_id) from app.transactions)::int owners'); assert.deepEqual(n, { people: 1, owners: 1 });
+  });
+}

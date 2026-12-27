@@ -22,7 +22,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   })];
   return <>
     <Link className="back" href="/transactions">{t(['كل المعاملات', 'All transactions'])}</Link>
-    <div className="hero"><div><h1>{txTitle(x, p, f)}</h1><div className="big"><Num>{txAmount(x, p, f)}</Num></div></div><div className="act">{x.deletedAt ? null : <Link className="btn" href={`/transactions/${x.id}/edit`}>{t(['عدّل', 'Edit'])}</Link>}<DeleteTx id={x.id} deleted={!!x.deletedAt} lang={view.lang} /></div></div>
+    <div className="hero"><div><h1>{txTitle(x, p, f)}</h1><div className="big"><span className="m">{txAmount(x, p, f)}</span></div></div><div className="act">{x.deletedAt ? null : <Link className="btn" href={`/transactions/${x.id}/edit`}>{t(['عدّل', 'Edit'])}</Link>}<DeleteTx id={x.id} deleted={!!x.deletedAt} lang={view.lang} /></div></div>
     {x.type === 'transfer' ? <div className="note mb"><span>{t(['التحويل بين حساباتك مش بيتحسب فلوس جديدة ولا مكسب.', 'Moving money between your own accounts never counts as new money or a gain.'])}</span></div> : null}
     <div className="cards"><section className="card"><h2>{t(['التفاصيل', 'Details'])}</h2><dl>{row(['التاريخ', 'Date'], dateText(x.date, view.lang))}{a ? row(['الأصل', 'Asset'], <Link href={`/assets/${a.id}`} style={{ textDecoration: 'underline' }}>{a.name}</Link>) : row(['الالتزام', 'Liability'], p.liabilities.find(l => l.id === x.liabilityId)?.name)}
       {a && x.quantity ? row(['الكمية', 'Quantity'], <><Num>{f.quantity(a, x.quantity)}</Num> {f.unitName(a)}</>) : null}{x.cost ? row(['التكلفة بالجنيه', 'Cost, in pounds'], <Num>{f.own(x.cost)}</Num>) : null}{x.fee ? row(['المصاريف', 'Fees'], <><Num>{f.own(x.fee)}</Num> {cur}</>) : null}

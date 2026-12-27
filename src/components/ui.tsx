@@ -81,7 +81,7 @@ export function TxRow({ x, p, f, totals }: { x: Tx; p: Portfolio; f: Fmt; totals
   const detail = [dateText(x.date, f.view.lang), x.quantity && x.type !== 'open' && a ? `${f.quantity(a, x.quantity)} ${f.unitName(a)}` : '', txWhere(x, p, f), x.edits && !x.deletedAt ? f.t(['اتعدلت', 'Edited']) : '', x.deletedAt ? f.t(['محذوفة', 'Deleted']) : ''].filter(Boolean).join(f.t(['، ', ', ']));
   return (
     <Link className={`item${x.deletedAt ? ' gone' : ''}`} href={`/transactions/${x.id}`}>
-      <b>{txTitle(x, p, f)}</b><b className="n">{txAmount(x, p, f)}</b><span className="s">{detail}</span><span className="s">{g ? <Gain g={g} f={f} /> : null}</span>
+      <b>{txTitle(x, p, f)}</b><b className="m">{txAmount(x, p, f)}</b><span className="s">{detail}</span><span className="s">{g ? <Gain g={g} f={f} /> : null}</span>
     </Link>
   );
 }

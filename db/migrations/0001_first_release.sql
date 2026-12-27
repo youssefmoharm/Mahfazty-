@@ -95,7 +95,7 @@ create table app.transactions (
   check (case when type in ('borrow', 'repay') then liability_id is not null and asset_id is null else asset_id is not null and liability_id is null end),
   check (case when type in ('open', 'buy', 'sell') then quantity is not null else quantity is null end),
   check (case when type in ('open', 'value') then price is not null and amount is null else price is null and amount is not null end),
-  check ((type = 'transfer') = (to_asset_id is not null) and to_asset_id is distinct from asset_id),
+  check ((type = 'transfer') = (to_asset_id is not null) and (to_asset_id is null or to_asset_id is distinct from asset_id)),
   check (cost is null or type = 'open'),
   check (fee is null or type in ('buy', 'sell', 'repay')),
   check (account_id is null or type in ('buy', 'sell', 'dividend', 'interest', 'fee', 'borrow', 'repay'))

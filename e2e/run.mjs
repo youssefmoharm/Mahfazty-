@@ -1,0 +1,77 @@
+// Walks through the built app in a real browser, as two people who must never see each other's records.
+// Needs: a build (npm run build), PostgreSQL tools, and Playwright with Chromium.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import pg from 'pg';
+import { startAuth } from './auth-server.mjs';
+import journeys from './journeys.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const APP = 54331, AUTH = 54332, DB = `e2e_${Date.now()}`, at = role => `postgres://${role}@127.0.0.1:${process.env.PGPORT_LOCAL ?? 54329}/${DB}`, site = `http://localhost:${APP}`, shots = process.env.SHOTS;
+execFileSync('./scripts/local-db.sh', [DB], { stdio: 'inherit' });
+if (shots) mkdirSync(shots, { recursive: true });
+const owner = new pg.Client({ connectionString: at('owner') }); await owner.connect();
+const auth = await startAuth(AUTH);
+const env = { ...process.env, DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com' };
+const app = spawn('node_modules/.bin/next', ['start', '-p', String(APP)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = ''; app.stdout.on('data', d => (log += d)); app.stderr.on('data', d => (log += d));
+for (let i = 0; i < 60; i++) { if (await fetch(site).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
+
+// Prices are placed by hand, so the expected totals are exact and no provider is called.
+const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), price = (s, p, src) => owner.query('insert into app.market_prices (symbol, price, source, observed_at) values ($1,$2,$3,now())', [s, p, src]);
+await price('USD', '50', 'ExchangeRate-API'); await price('EUR', '55', 'ExchangeRate-API'); await price('gold', '6000', 'MetalCharts');
+
+const browser = await chromium.launch(), problems = [];
+let failed = false;
+const step = async (name, f) => { const t = Date.now(); await f(); console.log(`ok   ${name} (${Date.now() - t} ms)`); };
+async function person(options = {}) {
+  const context = await browser.newContext({ baseURL: site, locale: 'ar-EG', viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.on('pageerror', e => problems.push(`${page.url()}: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error' && !/404|401/.test(m.text())) problems.push(`${page.url()}: ${m.text()}`); });
+  return { context, page };
+}
+const main = p => p.locator('main').innerText(), shot = async (p, n) => { if (shots) await p.screenshot({ path: `${shots}/${n}.png`, fullPage: true }); };
+const has = async (p, ...words) => { const s = await main(p); for (const w of words) assert.ok(s.includes(w), `“${w}” is missing from ${p.url()}:\n${s}`); };
+async function join(page, email, base = 'EGP') {
+  await page.goto('/sign-up'); await page.fill('#email', email); await page.fill('#password', 'a long pass phrase'); await page.click('.fields button');
+  await page.waitForURL('**/verify?**'); await page.fill('#code', auth.codes[email]); await page.click('.fields button');
+  await page.waitForURL('**/start'); await page.fill('#name', email.split('@')[0]); await page.selectOption('#base', base); await page.check('[name=consent]'); await page.click('.fields button');
+  await page.waitForURL('**/overview');
+}
+
+try {
+  const a = await person(), b = await person({ viewport: { width: 390, height: 844 } }), { page } = a;
+  await step('pages before the app open in both languages', async () => {
+    await page.goto('/'); await shot(page, 'landing-ar'); await has(page, 'كل اللي تملكه');
+    await page.click('button[name=lang]'); await page.locator('h1 b', { hasText: 'One Clear' }).waitFor(); assert.equal(await page.getAttribute('html', 'dir'), 'ltr'); await shot(page, 'landing-en');
+    await page.click('button[name=lang]'); await page.locator('h1 b', { hasText: 'في صورة' }).waitFor();
+    assert.equal((await page.goto('/nothing-here')).status(), 404);
+  });
+  await step('the app is closed to anyone without an account', async () => {
+    for (const path of ['/overview', '/assets', '/transactions/new', '/settings', '/api/export']) { await page.goto(path); assert.match(page.url(), /\/sign-in/, path); }
+    assert.equal((await fetch(`${site}/api/cron/daily`)).status, 401);
+  });
+  await step('an address outside the private test is turned away', async () => {
+    await page.goto('/sign-up'); await page.fill('#email', 'stranger@example.com'); await page.fill('#password', 'a long pass phrase'); await page.click('.fields button');
+    await page.locator('.err').waitFor(); await has(page, 'تجربة خاصة'); await shot(page, 'sign-up');
+  });
+  await step('sign-up, email code, consent and an empty start', async () => {
+    await page.goto('/sign-up'); await page.fill('#email', 'mona@example.com'); await page.fill('#password', 'a long pass phrase'); await page.click('.fields button');
+    await page.waitForURL('**/verify?**'); await page.fill('#code', '000000'); await page.click('.fields button'); await page.locator('.err').waitFor(); await shot(page, 'verify');
+    await page.fill('#code', [...auth.codes['mona@example.com']].map(c => '٠١٢٣٤٥٦٧٨٩'[c]).join('')); await page.click('.fields button');
+    await page.waitForURL('**/start'); await page.fill('#name', 'منى'); await shot(page, 'start'); await page.check('[name=consent]'); await page.click('.fields button');
+    await page.waitForURL('**/overview'); await has(page, 'منى', 'محفظتك فاضية'); await shot(page, 'empty');
+  });
+  await step('forms render for every kind of asset', async () => {
+    for (const k of ['gold', 'cash', 'real_estate', 'stocks', 'funds', 'silver', 'other']) { await page.goto(`/assets/new/${k}`); await page.locator('form button.p').waitFor(); await shot(page, `new-${k}`); }
+  });
+  await journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main });
+  assert.deepEqual(problems, [], 'the browser reported errors');
+  console.log('All journeys passed.');
+} catch (e) {
+  failed = true; console.error(e); console.error('--- app log ---\n' + log.slice(-3000));
+} finally { await browser.close(); app.kill(); auth.close(); await owner.end(); }
+process.exit(failed ? 1 : 0);

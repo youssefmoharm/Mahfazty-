@@ -1,0 +1,31 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: owner, POSTGRES_DB: mahfazty_test, POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U owner" --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://owner@127.0.0.1:5432/mahfazty_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Set up the test database
+        run: |
+          OWNER_DATABASE_URL=$TEST_DATABASE_URL npm run db:migrate
+          psql "$TEST_DATABASE_URL" -c "alter role mahfazty_app login" -c "alter role mahfazty_jobs login"
+      - run: npm test
