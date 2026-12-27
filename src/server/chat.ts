@@ -1,5 +1,5 @@
 import 'server-only';
-import { CHAT_CONSENT, Gate, Known, TOOLS, calculateFor, factsOf, natureOf, recent, redoNote, searchPast, systemPrompt, type Card, type Said } from '@/lib/chat';
+import { CHAT_CONSENT, Gate, Known, TOOLS, calculateFor, factsOf, languageOf, natureOf, recent, redoNote, searchPast, systemPrompt, type Card, type Said } from '@/lib/chat';
 import { readAsks, type Answer, type Ask } from '@/lib/assistant';
 import { cairoDay, tr, type Lang } from '@/lib/i18n';
 import { answerAll } from './assistant';
@@ -87,7 +87,7 @@ export async function* reply(w: World, question: string, signal: AbortSignal): A
   const t = tr(w.lang), known = new Known(Number(w.today.slice(0, 4))).add(question, w.today, ...w.said.filter(m => m.role === 'user').map(m => m.content), ...w.memories);
   // Figures from today's part of the conversation still hold; older ones have to be looked up again.
   for (const m of w.said) if (m.role === 'assistant' && m.date === w.today) known.add(m.content);
-  const messages: Wire[] = [{ role: 'system', content: systemPrompt(w) }, ...recent(w.said, w.today), { role: 'user', content: question }], pick = { model: 0 };
+  const messages: Wire[] = [{ role: 'system', content: systemPrompt({ ...w, reply: languageOf(question, w.lang) }) }, ...recent(w.said, w.today), { role: 'user', content: question }], pick = { model: 0 };
   let shown = false, held = 0, redone = false;
 
   async function* use(c: Call): AsyncGenerator<Piece, string> {

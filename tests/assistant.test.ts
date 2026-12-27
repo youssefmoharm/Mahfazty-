@@ -13,6 +13,7 @@ const say = (a: Ask, c = context()) => answer(a, c);
 test('what the model asks for is trimmed to the list', () => {
   for (const x of [null, 'x', {}, [null, 1], [{ topic: 'delete_all' }]]) expect(readAsks(x)).toEqual([]);
   expect(readAsks([{ topic: 'profit', kind: 'car', order: 'up', percent: '9', extra: 1 }])).toEqual([{ topic: 'profit' }]); expect(readAsks(Array(9).fill({ topic: 'debts' }))).toHaveLength(4); expect(readAsks([{ topic: 'what_if', percent: -500 }])).toEqual([{ topic: 'what_if' }]);
+  expect(readAsks([{ topic: 'change', asset: 'الشقة' }, { topic: 'change', period: 'month' }])).toEqual([{ topic: 'profit', asset: 'الشقة' }, { topic: 'change', period: 'month' }]);
 });
 describe('answers come from the records', () => {
   test('net worth, holdings and debts', () => { expect(say({ topic: 'net_worth' }).big).toBe('1,132,500 EGP'); expect(say({ topic: 'holdings', kind: 'gold' }).big).toBe('52,500 EGP'); expect(say({ topic: 'debts' })).toMatchObject({ big: '20,000 EGP', rows: [['loan', '20,000']] }); });

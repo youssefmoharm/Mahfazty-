@@ -33,7 +33,8 @@ export function readAsks(raw: unknown): Ask[] {
   return (Array.isArray(raw) ? raw : []).slice(0, 4).flatMap((x: Record<string, unknown>): Ask[] => {
     if (!x || !has(TOPICS, x.topic)) return [];
     const percent = typeof x.percent === 'number' && Number.isFinite(x.percent) && x.percent >= -100 && x.percent <= 1000 ? x.percent : undefined;
-    return [{ topic: x.topic, ...(has(PERIODS, x.period) ? { period: x.period } : {}), ...(has(CATEGORIES, x.kind) ? { kind: x.kind } : {}), ...(typeof x.asset === 'string' && x.asset.trim() ? { asset: x.asset.trim().slice(0, 60) } : {}), ...(has(SYMBOLS, x.symbol) ? { symbol: x.symbol } : {}),
+    // Change over time is kept for the whole portfolio only; about one asset the question is what it gained or lost.
+    return [{ topic: x.topic === 'change' && (x.asset || x.kind) ? 'profit' : x.topic, ...(has(PERIODS, x.period) ? { period: x.period } : {}), ...(has(CATEGORIES, x.kind) ? { kind: x.kind } : {}), ...(typeof x.asset === 'string' && x.asset.trim() ? { asset: x.asset.trim().slice(0, 60) } : {}), ...(has(SYMBOLS, x.symbol) ? { symbol: x.symbol } : {}),
       ...([18, 21, 22, 24].includes(x.karat as number) ? { karat: x.karat as number } : {}), ...(percent ? { percent } : {}), ...(x.order === 'best' || x.order === 'worst' ? { order: x.order } : {}), ...(has(TX_TYPES, x.type) ? { type: x.type } : {}) }];
   });
 }

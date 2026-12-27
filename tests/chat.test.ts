@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 vi.mock('server-only', () => ({})); vi.mock('@/server/book', () => ({})); vi.mock('@/server/assistant', () => ({})); vi.mock('@/server/db', () => ({}));
-import { CHAT_CONSENT, Gate, Known, TOOLS, calculateFor, figures, recent, searchPast, systemPrompt } from '@/lib/chat';
+import { CHAT_CONSENT, Gate, Known, TOOLS, calculateFor, figures, languageOf, recent, searchPast, systemPrompt } from '@/lib/chat';
 import { TOPICS } from '@/lib/assistant';
 import { Spent, reply, type Piece, type World } from '@/server/chat';
 
@@ -19,7 +19,8 @@ describe('figures', () => {
   test('are worked out exactly', () => { expect([calculateFor(0.1, 'add', 0.2), calculateFor(1200000, 'divide', 12), calculateFor(1, 'divide', 0), calculateFor(25, 'percent', 200), calculateFor('1', 'add', 2), calculateFor(1, 'power', 2)]).toEqual(['0.3', '100000', null, '12.5', null, null]); });
 });
 describe('what the model is told', () => {
-  test('every topic is explained, and the consent names the provider in both languages', () => { const s = systemPrompt({ lang: 'ar', today: '2026-12-27', memory: true, memories: ['بيجمّع لشقة'] }); for (const t of TOPICS) expect(s).toContain(t); expect(s).toContain('بيجمّع لشقة'); expect(systemPrompt({ lang: 'ar', today: '2026-12-27', memory: false, memories: [] })).toContain('turned off'); for (const c of CHAT_CONSENT) expect(c).toContain('Groq'); expect(TOOLS).toHaveLength(4); });
+  test('every topic is explained, and the consent names the provider in both languages', () => { const s = systemPrompt({ lang: 'ar', reply: 'ar', today: '2026-12-27', memory: true, memories: ['بيجمّع لشقة'] }); for (const t of TOPICS) expect(s).toContain(t); expect(s).toContain('بيجمّع لشقة'); expect(systemPrompt({ lang: 'ar', reply: 'ar', today: '2026-12-27', memory: false, memories: [] })).toContain('turned off'); for (const c of CHAT_CONSENT) expect(c).toContain('Groq'); expect(TOOLS).toHaveLength(4); });
+  test('to answer in the language of the question', () => { expect([languageOf('gold كام؟', 'en'), languageOf('What about gold?', 'ar'), languageOf('؟', 'ar'), languageOf('50?', 'en')]).toEqual(['ar', 'en', 'ar', 'en']); expect(systemPrompt({ lang: 'ar', reply: 'en', today: '2026-12-27', memory: true, memories: [] })).toContain('reply in English only'); });
   test('only the recent part of a conversation, with a date on older days', () => { const r = recent(Array.from({ length: 9 }, (_, i) => ({ role: 'user' as const, content: `${i}${'x'.repeat(900)}`, date: i < 8 ? '2026-11-20' : '2026-12-27' })), '2026-12-27'); expect(r).toHaveLength(6); expect(r[0]!.content).toMatch(/^\[2026-11-20\] 3x/); expect(r[5]!.content).toMatch(/^8x/); expect(r[5]!.content.length).toBeLessThan(510); });
   test('older conversations are found by loose Arabic words', () => { const m = (content: string) => ({ role: 'user' as const, content, date: '2026-11-01' }), list = [m('عايز أشتري شقة في التجمع'), m('سعر الدهب كام'), m('الشقه لازم تبقى قبل الصيف')]; expect(searchPast(list, 'الشقة').map(x => x.content)).toEqual([list[2]!.content, list[0]!.content]); expect(searchPast(list, 'سيارة')).toEqual([]); });
 });
