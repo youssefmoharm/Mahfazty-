@@ -7,7 +7,7 @@ import { openBook } from './book';
 import { asPerson } from './db';
 
 /** Each has its own free allowance of about 100 requests and 200,000 tokens a day, so when one runs out the next takes over. */
-const MODELS = (process.env.AI_MODELS || 'openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b').split(',').map(m => m.trim()).filter(Boolean);
+export const MODELS = (process.env.AI_MODELS || 'openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b').split(',').map(m => m.trim()).filter(Boolean);
 export const MINE = 30, EVERYONE = 100, MEMORIES = 40, CHATS = 200, LONG = 200;
 export const canChat = () => !!process.env.GROQ_API_KEY;
 

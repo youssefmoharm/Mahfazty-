@@ -7,6 +7,7 @@ import { requirePerson } from '@/server/auth';
 export const metadata: Metadata = { title: 'الأدوات' };
 const TOOLS: [Pair, [string, Pair, Pair][]][] = [
   [['كل يوم', 'Day to day'], [
+    ['/quick', ['إدخال سريع', 'Fast entry'], ['اكتب أو قول اللي حصل، والبيانات تتملى لوحدها.', 'Type or say what happened, and the form fills itself in.']],
     ['/assistant', ['المساعد', 'Assistant'], ['اتكلم معاه عن محفظتك بالعربي أو الإنجليزي.', 'Talk about your portfolio in Arabic or English.']],
     ['/calendar', ['تقويم الفلوس', 'Money calendar'], ['كل اللي جاي لك وعليك، بمواعيده.', 'Everything coming in and going out, by date.']],
     ['/price-alerts', ['تنبيهات الأسعار', 'Price alerts'], ['نبلغك لما الدهب أو الدولار يوصل لسعر تختاره.', 'Know when gold or the dollar reaches your price.']]]],
@@ -24,7 +25,8 @@ const TOOLS: [Pair, [string, Pair, Pair][]][] = [
   [['ملفات وعيلة', 'Files and family'], [
     ['/import', ['استيراد من Excel', 'Import from Excel'], ['هات أصولك كلها مرة واحدة من ملف Excel أو CSV.', 'Bring in all your assets at once from an Excel or CSV file.']],
     ['/report', ['التقرير الشهري', 'Monthly report'], ['ملف PDF بصافي ثروتك واللي اتغير في الشهر.', 'A PDF of your net worth and what changed.']],
-    ['/sharing', ['عرض العيلة', 'Family view'], ['حد من عيلتك يشوف أصول تختارها، من غير ما يغيّر حاجة.', 'Someone in your family sees assets you choose, and can’t change them.']]]],
+    ['/sharing', ['عرض العيلة', 'Family view'], ['حد من عيلتك يشوف أصول تختارها، من غير ما يغيّر حاجة.', 'Someone in your family sees assets you choose, and can’t change them.']],
+    ['/legacy', ['ملف الورثة', 'Inheritance file'], ['ملخص خاص باللي بتملكه والورق فين، لحد بتثق فيه.', 'A private summary of what you own and where the papers are, for someone you trust.']]]],
 ];
 export default async function Tools() {
   const t = tr((await requirePerson()).profile.lang);

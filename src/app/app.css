@@ -119,3 +119,5 @@ a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center}.
 .rows .agree { background: none; padding: 0; } .rows .agree span { display: grid; min-width: 0; overflow-wrap: anywhere; } .rows .agree .s, .rows .agree .n { display: inline; } .rows .v { font-weight: 600; }
 .rows .dup, .rows .fix { grid-column: 1 / -1; padding-inline-start: 34px; } .rows .dup { color: var(--warning-text, var(--text-secondary)); } .rows .fix { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; } .rows .fix .err { margin: 0; }
 .sum { margin: 14px 0 8px; }
+.f textarea { width: 100%; font: inherit; color: inherit; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); padding: 10px 14px; resize: vertical; }
+button.pill { border: 1px solid var(--border); background: var(--surface); font-family: inherit; cursor: pointer; text-align: start; padding-block: 6px; } legend + .fields { margin-top: 10px; }

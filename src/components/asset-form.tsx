@@ -12,9 +12,9 @@ import { Input, Line, Pick, Select, focusError, type FieldKit } from './fields';
 import { PurchaseFields, PurchaseLines, useDay } from './purchase';
 import { Gain, Num } from './ui';
 
-export function AssetForm({ category, portfolio, market, view, today }: { category: Category; portfolio: Portfolio; market: Market; view: View; today: string }) {
+export function AssetForm({ category, portfolio, market, view, today, start: known }: { category: Category; portfolio: Portfolio; market: Market; view: View; today: string; start?: Values }) {
   const t = tr(view.lang), f = formatter({ ...view, hide: false }), router = useRouter(), [pending, start] = useTransition(), [ids] = useState(() => ({ asset: crypto.randomUUID(), tx: crypto.randomUUID() }));
-  const [v, setV] = useState<Values>({ category, currency: 'EGP', fineness: category === 'gold' ? '875' : category === 'silver' ? '999' : '', form: formsOf(category)[0] ?? '', own: '100', gift: 'no' });
+  const [v, setV] = useState<Values>({ category, currency: 'EGP', fineness: category === 'gold' ? '875' : category === 'silver' ? '999' : '', form: formsOf(category)[0] ?? '', own: '100', gift: 'no', ...known });
   const [errors, setErrors] = useState<Errors>({});
   const metal = category === 'gold' || category === 'silver', pound = category === 'cash' && v.currency === 'EGP', whole = category === 'real_estate' || category === 'other';
   const day = useDay(v.acquiredOn, metal || (category === 'cash' && !pound), today);

@@ -21,6 +21,9 @@ const copies = new Map(), BLOB = 54333, blob = createServer(async (q, r) => { co
 const asked = [], AI = 54334, line = delta => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`, call = (name, args) => line({ tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: JSON.stringify(args) } }] });
 const ai = createServer(async (q, r) => {
   const parts = []; for await (const c of q) parts.push(c);
+  // Speech comes back as text, and one sentence comes back as an entry.
+  if (q.url.endsWith('/audio/transcriptions')) { asked.push({ sound: Buffer.concat(parts).length }); r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ text: 'سحبت 700 جنيه من التوفير', language: 'arabic', segments: [{ no_speech_prob: 0 }] })); }
+  if (JSON.parse(Buffer.concat(parts)).stream !== true) { asked.push(JSON.parse(Buffer.concat(parts))); r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { name: 'entry', arguments: JSON.stringify({ action: 'buy', kind: 'gold', quantity: 7, karat: 18, amount: '33000' }) } }] } }] })); }
   const body = JSON.parse(Buffer.concat(parts)), last = body.messages.at(-1), question = body.messages.findLast(m => m.role === 'user').content, system = body.messages[0].content; asked.push(body);
   if (/خلص الحد/.test(question) || (/التاني/.test(question) && body.model.includes('120b'))) { r.statusCode = 429; return r.end('{}'); }
   if (/عطل/.test(question)) { r.statusCode = 500; return r.end('{}'); }
@@ -46,7 +49,7 @@ const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { 
 await price('USD', '50', 'ExchangeRate-API'); await price('EUR', '55', 'ExchangeRate-API'); await price('gold', '6000', 'MetalCharts');
 for (const [symbol, p] of [['gold', '5000'], ['USD', '48']]) await owner.query("insert into app.day_prices (on_date, symbol, price, source) values ('2025-11-11', $1, $2, 'currency-api')", [symbol, p]);
 
-const browser = await chromium.launch(), problems = [];
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }), problems = [];
 let failed = false;
 const step = async (name, f) => { const t = Date.now(); await f(); console.log(`ok   ${name} (${Date.now() - t} ms)`); };
 async function person(options = {}) {
