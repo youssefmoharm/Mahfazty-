@@ -26,7 +26,7 @@ const wear = outside => { const v = look === 'device' ? '' : look || (outside ? 
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage[k] = v; return true; } catch { return false; } };
 try {
   l = +localStorage.lang || 0;
-  look = localStorage.theme || '';
+  look = localStorage.look || '';
   const saved = JSON.parse(localStorage[STORE] || 'null');
   if (saved?.version === 1) {
     use(saved);
@@ -349,7 +349,7 @@ const refocus = q => { render(); $(q)?.focus(); };
 
 function start() {
   $('#lang').onclick = () => { l = 1 - l; store('lang', l); render(); };
-  $('#theme').onclick = () => { const v = dark() ? 'light' : 'dark'; look = v; store('theme', v); render(); };
+  $('#theme').onclick = () => { const v = dark() ? 'light' : 'dark'; look = v; store('look', v); render(); };
   $('#view').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.cat) { cat = d.cat; refocus(`[data-cat=${cat}]`); }

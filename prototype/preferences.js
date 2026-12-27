@@ -40,7 +40,7 @@ function wirePreferences() {
     if (id === 'p-country') setPref('country', v);
     if (id === 'p-base') { setPref('base', v); refocus('#p-base'); }
     if (id === 'p-lang') { l = +v; store('lang', l); refocus('#p-lang'); }
-    if (id === 'p-theme') { look = v === 'auto' ? '' : v; store('theme', look || undefined); refocus('#p-theme'); }
+    if (id === 'p-theme') { look = v === 'auto' ? '' : v; store('look', look || undefined); refocus('#p-theme'); }
   });
   $('#view').addEventListener('click', async e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
@@ -57,7 +57,7 @@ function wirePreferences() {
     }
     if ('wipe' in d) {
       if (armed !== 'wipe') { armed = 'wipe'; return refocus('[data-wipe]'); }
-      armed = null; for (const k of [STORE, PREFS, CHATS, 'theme', 'lang']) store(k);
+      armed = null; for (const k of [STORE, PREFS, CHATS, 'look', 'lang']) store(k);
       prefs = structuredClone(DEFAULTS); chats = { version: 1, current: null, next: 1, list: [] };
       use(sampleData()); l = 0; look = '';
       location.hash = 'overview'; say(t(['اتمسح كل حاجة، ورجعت البيانات التجريبية', 'Everything was deleted and the sample data is back']));
