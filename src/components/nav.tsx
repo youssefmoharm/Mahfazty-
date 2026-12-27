@@ -15,7 +15,7 @@ const ITEMS: [string, Pair, React.ReactNode][] = [
 ];
 const TABS = ['/overview', '/assets', '/transactions', '/markets', '/tools'];
 /** Pages reached from the tools page. */
-const INSIDE: Record<string, string[]> = { '/tools': ['/zakat', '/goals', '/inflation', '/report', '/assistant', '/sharing', '/price-alerts'] };
+const INSIDE: Record<string, string[]> = { '/tools': ['/zakat', '/goals', '/inflation', '/report', '/assistant', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy'] };
 /** The side menu shows everything. The bar on a phone has room for five: analytics open from the tools page, and settings sit at the top. */
 export function Nav({ lang, tabs }: { lang: Lang; tabs?: boolean }) {
   const path = usePathname(), t = tr(lang);

@@ -30,8 +30,10 @@ export function payoff(balance: D, rate: D | string | number, installment: D | s
 }
 export interface DebtState { balance: D; /** Days that came and have no payment recorded. */ late: string[]; next: string | null; rows: Row[] | null; interest: D; endsOn: string | null }
 export function debtState(d: DebtPlan, p: Portfolio, balance: D, today: string): DebtState {
-  const paid = live(p).filter((x: Tx) => x.type === 'repay' && x.liabilityId === d.liabilityId).map(x => x.date), on = (i: number) => addMonths(d.startsOn, i), late: string[] = []; let i = 0;
+  const paid = live(p).filter((x: Tx) => x.type === 'repay' && x.liabilityId === d.liabilityId).map(x => x.date), on = (i: number) => addMonths(d.startsOn, i), late: string[] = [], since = live(p).filter(x => x.type === 'borrow' && x.liabilityId === d.liabilityId).map(x => x.date).sort()[0] ?? ''; let i = 0;
   if (!balance.gt(0)) return { balance: ZERO, late, next: null, rows: [], interest: ZERO, endsOn: null };
+  // What was owed on the day the debt was written down already counts the installments before it.
+  while (on(i) < since && i < 1200) i++;
   for (; on(i) <= today && i < 1200; i++) if (!covers(paid, on(i), on(i + 1))) late.push(on(i));
   if (covers(paid, on(i), on(i + 1))) i++;
   const from = i, due = (k: number) => (k < late.length ? late[k]! : on(from + k - late.length)), rows = payoff(balance, d.rate, d.installment, due);

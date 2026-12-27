@@ -2,6 +2,8 @@ import 'server-only';
 import type { Asset, DayPrices, Liability, Market, MarketSymbol, Portfolio, Snapshot, Tx } from '@/lib/types';
 import type { Certificate, Circle, Plans } from '@/lib/savings';
 import type { Goal } from '@/lib/goals';
+import { cairoDay } from '@/lib/i18n';
+import type { DebtPlan, Lease, Reminder, Schedule } from '@/lib/schedule';
 import { DEFAULTS, type ZakatRules } from '@/lib/zakat';
 import type { Query } from './db';
 
@@ -75,4 +77,13 @@ export async function loadZakat(q: Query, userId: string): Promise<ZakatRules> {
 
 export async function loadGoals(q: Query, userId: string): Promise<Goal[]> {
   return (await q('select id, name, target, currency, due_on, assets from app.goals where user_id = $1 order by created_at, id', [userId])).rows.map(r => ({ id: r.id, name: r.name, target: r.target, currency: r.currency, dueOn: r.due_on, assets: r.assets }));
+}
+
+export async function loadSchedule(q: Query, userId: string): Promise<Schedule> {
+  const debts = await q('select * from app.debt_plans where user_id = $1 order by created_at, liability_id', [userId]), leases = await q('select * from app.leases where user_id = $1 order by created_at, asset_id', [userId]), reminders = await q('select * from app.reminders where user_id = $1 order by on_date, id', [userId]);
+  return {
+    debts: debts.rows.map((d): DebtPlan => ({ liabilityId: d.liability_id, installment: d.installment, rate: d.rate, earlyFee: d.early_fee, startsOn: d.starts_on })),
+    leases: leases.rows.map((l): Lease => ({ assetId: l.asset_id, rent: l.rent, every: l.every, increase: l.increase, startsOn: l.starts_on, endsOn: l.ends_on, createdOn: cairoDay(l.created_at) })),
+    reminders: reminders.rows.map((r): Reminder => ({ id: r.id, title: r.title, onDate: r.on_date, every: r.every, amount: r.amount, doneUntil: r.done_until })),
+  };
 }
