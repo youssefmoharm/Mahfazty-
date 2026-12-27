@@ -20,10 +20,13 @@ const PREFS = 'mahfazty-prototype-prefs';
 const DEFAULTS = { name: '', country: 'EG', base: 'EGP', hide: false, assistant: true, notify: { price: true, value: true, month: false } };
 let prefs = structuredClone(DEFAULTS);
 
+// As on the brand board: the app is dark and the pages before it are light, until the person picks a look.
+let look = '';
+const wear = outside => { const v = look === 'device' ? '' : look || (outside ? 'light' : 'dark'); v ? document.documentElement.dataset.theme = v : delete document.documentElement.dataset.theme; };
 const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage[k] = v; return true; } catch { return false; } };
 try {
   l = +localStorage.lang || 0;
-  if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;
+  look = localStorage.theme || '';
   const saved = JSON.parse(localStorage[STORE] || 'null');
   if (saved?.version === 1) {
     use(saved);
@@ -109,21 +112,33 @@ function say(text) { const o = $('.toast'); o.textContent = text; o.hidden = fal
 // ---- Charts -----------------------------------------------------------
 const plot = (series, label, from = 0, isMoney = false) => { series.from = from; series.money = isMoney; const n = series[0].d.length, ticks = n < 5 ? [...Array(n).keys()] : [0, Math.round((n - 1) / 3), Math.round((n - 1) * 2 / 3), n - 1];
   charts.push(series); return `<div class="plot" data-k="${charts.length - 1}"><svg role="img" aria-label="${label}"></svg><div class="tip" hidden></div></div><div class="mon">${ticks.map(i => i + from).map(m => `<span>${l ? MONTHS[1][m].slice(0, 3) : MONTHS[0][m]}</span>`).join('')}</div>`; };
+/** A smooth line through every point that never rises above or falls below the points around it. */
+function curve(p) {
+  const n = p.length, slope = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0]));
+  const m = p.map((_, i) => i === 0 ? slope[0] || 0 : i === n - 1 ? slope[n - 2] : slope[i - 1] * slope[i] <= 0 ? 0 : 2 * slope[i - 1] * slope[i] / (slope[i - 1] + slope[i]));
+  return `M${p[0].join(' ')}` + p.slice(1).map((q, i) => { const w = (q[0] - p[i][0]) / 3; return `C${p[i][0] + w} ${p[i][1] + m[i] * w} ${q[0] - w} ${q[1] - m[i + 1] * w} ${q.join(' ')}`; }).join('');
+}
 function draw(e) {
   const S = charts[e.dataset.k], w = e.clientWidth, h = 190, all = S.flatMap(s => s.d).filter(x => x !== null);
   const lo = Math.min(...all), hi = Math.max(...all), p = (hi - lo || Math.abs(hi) || 1) * .12, a = lo - p, b = hi + p;
-  const last = S[0].d.length - 1, X = i => i / last * (w - 8) + 4, Y = v => h - 14 - (v - a) / (b - a) * (h - 34);
+  const last = S[0].d.length - 1, X = i => i / last * (w - 14) + 7, Y = v => h - 14 - (v - a) / (b - a) * (h - 34);
   const lab = x => { const v = S.money === true ? x / RATE[unit] : x; return S.money && veil ? '' : (v < 0 ? '−' : '') + (Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + 'M' : fmt(v, Math.abs(v) < 100 ? 1 : 0)); };
-  let o = [hi, (hi + lo) / 2, lo].map((v, k) => `<path d="M0 ${Y(v)}H${w}" stroke="var(--border)"/><text x="2" y="${Y(v) + (k === 2 ? 16 : -5)}" font-size="13" fill="var(--text-muted)">${lab(v)}</text>`).join('');
+  const main = 'var(--chart-net-worth)', id = 'fill' + e.dataset.k;
+  let o = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${main}" stop-opacity=".5"/><stop offset="1" stop-color="${main}" stop-opacity="0"/></linearGradient></defs>` + [hi, (hi + lo) / 2, lo].map((v, k) => `<path d="M0 ${Y(v)}H${w}" stroke="var(--border)"/><text x="2" y="${Y(v) + (k === 2 ? 16 : -5)}" font-size="13" fill="var(--text-muted)">${lab(v)}</text>`).join('');
   for (const s of S) {
-    let d = '', prev = -1;
+    const runs = []; let prev = -1;
     s.d.forEach((v, i) => {
       if (v === null) return;
       const gap = prev >= 0 && i - prev > 1;
+      if (prev < 0 || gap) runs.push([]);
+      runs[runs.length - 1].push([X(i), Y(v)]);
       if (gap) o += `<path d="M${X(prev)} ${Y(s.d[prev])}L${X(i)} ${Y(v)}" stroke="${s.c}" stroke-width="${s.w}" stroke-dasharray="3 6" fill="none"/>`;
-      d += (prev < 0 || gap ? 'M' : 'L') + X(i) + ' ' + Y(v); prev = i;
+      prev = i;
     });
-    o += `<path d="${d}" stroke="${s.c}" stroke-width="${s.w}" fill="none" stroke-linejoin="round"/>`;
+    const d = runs.map(curve);
+    if (s.c === main) o += runs.map((r, k) => `<path d="${d[k]}L${r[r.length - 1][0]} ${h}L${r[0][0]} ${h}Z" fill="url(#${id})"/>`).join('');
+    o += `<path d="${d.join('')}" stroke="${s.c}" stroke-width="${s.w}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (s.c === main) { const [x, y] = runs[runs.length - 1].slice(-1)[0]; o += `<circle cx="${x}" cy="${y}" r="5" fill="${main}"/>`; }
   }
   e.firstChild.innerHTML = o + '<path class="x" stroke="var(--border-strong)"/>';
   const tip = e.lastChild;
@@ -168,7 +183,7 @@ const txOf = id => newest(data.tx.filter(x => !x.del && [x.a, x.acct, x.to].incl
 // ---- Screens ----------------------------------------------------------
 const views = {};
 
-const greeting = () => `<p class="s hello">${prefs.name ? `${t(['أهلًا يا', 'Hello,'])} ${esc(prefs.name)}. ` : ''}${date(TODAY)}</p>`;
+const greeting = () => `<div class="hello"><p>${prefs.name ? `${t(['أهلًا يا', 'Hello,'])} ${esc(prefs.name)}` : t(['أهلًا بيك', 'Hello'])} <span aria-hidden="true">👋</span></p><span class="s">${date(TODAY)}</span></div>`;
 const noPast = () => t(['المقارنة محتاجة لقطة شهرية محفوظة، ولسه مفيش.', 'Comparing needs a saved monthly snapshot, and there isn’t one yet.']);
 const isEmpty = () => !data.tx.some(x => !x.del);
 
@@ -290,7 +305,13 @@ views.soon = () => nothing(t(['الصفحة دي مش موجودة', 'This page 
 
 // ---- Navigation and events --------------------------------------------
 const NAV = [['overview', ['نظرة عامة', 'Overview']], ['assets', ['الأصول', 'Assets']], ['transactions', ['المعاملات', 'Transactions']], ['markets', ['الأسواق', 'Markets']], ['analytics', ['التحليلات', 'Analytics']], ['assistant', ['المساعد', 'Assistant']], ['preferences', ['الإعدادات', 'Settings']]];
+const solid = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = {
+  overview: solid('M11.300 3.300a1 1 0 0 1 1.400 0l8.600 8.200c.5.500.200 1.300-.5 1.300H19V19a2 2 0 0 1-2 2h-3v-5h-4v5H7a2 2 0 0 1-2-2v-6.200H3.200c-.700 0-1-.8-.5-1.300z'),
+  assets: solid('M11 3.100V13h9.900A9 9 0 1 1 11 3.100zM13.500 2.500a8.500 8.500 0 0 1 8 8h-8z'),
+  transactions: solid('M4 7h11V4l5.500 4.500L15 13v-3H4zM20 17H9v3l-5.500-4.500L9 11v3h11z'),
+  markets: solid('M3.300 16.300 9 10.600l4 4L18.600 9H15V6.500h8v8h-2.500v-3.700L13 18.200l-4-4-3.900 3.900z'),
+  analytics: solid('M4 13h4v7H4zM10 8.500h4V20h-4zM16 4h4v16h-4z'),
   assistant: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8 9h8M8 12h5" stroke-linecap="round"/></svg>',
   preferences: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>',
 };
@@ -311,12 +332,13 @@ function route() {
 }
 function render() {
   const [view, arg, section] = route(), outside = OUTSIDE.includes(section);
-  document.body.classList.toggle('out', outside);
+  document.body.classList.toggle('out', outside); wear(outside);
   document.documentElement.lang = l ? 'en' : 'ar'; document.documentElement.dir = l ? 'ltr' : 'rtl';
   const logo = ['light', 'dark'].map(m => `<img class="${m}-only" src="logo/logo-compact-${l ? 'ltr' : 'rtl'}-${m}.svg" alt="محفظتى">`).join('');
-  const nav = ([k, n]) => `<a href="#${k}"${section === k ? ' aria-current="page"' : ''}>${t(n)}</a>`;
-  $('.logo').innerHTML = outside ? `<a href="#landing">${logo}</a>` : logo;
-  $('.side').innerHTML = logo + NAV.map(nav).join('') + `<p class="s" style="padding:16px 14px">${data.own ? t(['أسعار المعادن والعملات تجريبية', 'Metal and currency prices are samples']) : t(['كل البيانات تجريبية', 'All data is sample data'])}</p>`;
+  const nav = ([k, n]) => `<a href="#${k}"${section === k ? ' aria-current="page"' : ''}>${ICON[k]}<span>${t(n)}</span></a>`;
+  const mark = ['light', 'dark'].map(m => `<img class="${m}-only" src="logo/mark-${m}.svg" alt="محفظتى">`).join(''), full = ['light', 'dark'].map(m => `<img class="${m}-only" src="logo/logo-full-${m}.svg" alt="محفظتى MAHFAZTY">`).join('');
+  $('.logo').innerHTML = outside ? `<a href="#landing"><span class="short">${logo}</span><span class="long">${full}</span></a>` : logo;
+  $('.side').innerHTML = mark + NAV.map(nav).join('') + `<p class="s" style="padding:16px 14px">${data.own ? t(['أسعار المعادن والعملات تجريبية', 'Metal and currency prices are samples']) : t(['كل البيانات تجريبية', 'All data is sample data'])}</p>`;
   $('.tabs').innerHTML = NAV.slice(0, 5).map(nav).join('');
   $('.extra').innerHTML = outside ? (section === 'landing' ? `<a class="btn t" href="#sign-in">${t(['دخول', 'Sign in'])}</a>` : '') : NAV.slice(5).map(([k, n]) => `<a class="btn t" href="#${k}"${section === k ? ' aria-current="page"' : ''} aria-label="${t(n)}">${ICON[k]}</a>`).join('');
   $('#lang').textContent = l ? 'العربية' : 'English'; $('#lang').lang = l ? 'ar' : 'en';
@@ -327,7 +349,7 @@ const refocus = q => { render(); $(q)?.focus(); };
 
 function start() {
   $('#lang').onclick = () => { l = 1 - l; store('lang', l); render(); };
-  $('#theme').onclick = () => { const v = dark() ? 'light' : 'dark'; document.documentElement.dataset.theme = v; store('theme', v); render(); };
+  $('#theme').onclick = () => { const v = dark() ? 'light' : 'dark'; look = v; store('theme', v); render(); };
   $('#view').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.cat) { cat = d.cat; refocus(`[data-cat=${cat}]`); }

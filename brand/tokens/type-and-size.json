@@ -1,91 +1,136 @@
 {
   "type": {
     "display": {
-      "family": "Alexandria",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Alexandria"
+      },
       "weight": 600,
       "size": 44,
       "lineHeight": 1.2
     },
     "net-worth": {
-      "family": "Alexandria",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Alexandria"
+      },
       "weight": 600,
       "size": 40,
       "lineHeight": 1.2
     },
     "page-title": {
-      "family": "Alexandria",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Alexandria"
+      },
       "weight": 600,
       "size": 28,
       "lineHeight": 1.3
     },
     "section-heading": {
-      "family": "Alexandria",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Alexandria"
+      },
       "weight": 600,
       "size": 20,
       "lineHeight": 1.4
     },
     "card-heading": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 700,
       "size": 16,
       "lineHeight": 1.5
     },
     "body": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 400,
       "size": 16,
       "lineHeight": 1.65
     },
     "body-strong": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 600,
       "size": 16,
       "lineHeight": 1.65
     },
     "label": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 600,
       "size": 14,
       "lineHeight": 1.5
     },
     "caption": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 400,
       "size": 13,
       "lineHeight": 1.55
     },
     "figure-large": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 700,
       "size": 20,
       "lineHeight": 1.4
     },
     "figure": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 600,
       "size": 15,
       "lineHeight": 1.5
     },
     "table": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 400,
       "size": 15,
       "lineHeight": 1.5
     },
     "navigation": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 600,
       "size": 15,
       "lineHeight": 1.5
     },
     "button": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 700,
       "size": 15,
       "lineHeight": 1.4
     },
     "input": {
-      "family": "Cairo",
+      "family": {
+        "latin": "Figtree",
+        "arabic": "Cairo"
+      },
       "weight": 400,
       "size": 16,
       "lineHeight": 1.5
@@ -106,7 +151,7 @@
   "radius": {
     "small": 6,
     "control": 10,
-    "card": 14,
+    "card": 16,
     "sheet": 20,
     "pill": 999
   }
