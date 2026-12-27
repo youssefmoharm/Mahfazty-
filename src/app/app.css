@@ -92,3 +92,6 @@ a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center}.
 .good{color:var(--success);font-weight:600}
 .out [data-theme=dark].dash{color-scheme:dark}
 @media(prefers-reduced-motion:no-preference){.btn,.side a{transition:background-color .15s}}
+/* Top right in both languages */
+.topright{justify-content:flex-end;margin:-6px 0 6px}[dir=rtl] .topright{justify-content:flex-start}
+.ask{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--border-strong);border-radius:16px;background:var(--elevated);color:var(--text-primary);padding:20px}.ask::backdrop{background:#0009}.ask .stack{gap:14px;margin-bottom:18px}.ask .act{margin-top:6px}

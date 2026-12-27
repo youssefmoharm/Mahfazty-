@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { FollowMarket, Rename } from '@/components/buttons';
+import { ClearAsset, FollowMarket, Rename } from '@/components/buttons';
 import { Sources } from '@/components/sources';
 import { Chip, Gain, Num, TxRow, categoryName, newest, statusOf } from '@/components/ui';
 import { CURRENCY, FORM, dateText, priceName, purityName, type Pair } from '@/lib/i18n';
@@ -12,6 +12,8 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   if (!h) notFound();
   const { asset: a, position: p } = h, pound = isPound(a), status = statusOf(h, today), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null);
   const symbol = a.category === 'cash' ? (a.currency as 'USD') : a.category === 'gold' || a.category === 'silver' ? a.category : null, avg = p.cost && p.quantity.gt(0) && a.unit !== 'own' ? p.cost.div(p.quantity) : null, purity = purityName(a);
+  // Clearing takes the asset's own transactions with it. Transfers, and money it lent to other records, belong to both sides and stay.
+  const every = portfolio.transactions.filter(x => [x.assetId, x.accountId, x.toAssetId].includes(a.id)), own = (x: (typeof every)[0]) => x.assetId === a.id && x.type !== 'transfer';
   const list = newest(portfolio.transactions.filter(x => !x.deletedAt && [x.assetId, x.accountId, x.toAssetId].includes(a.id)));
   const open = portfolio.transactions.find(x => x.type === 'open' && !x.deletedAt && x.assetId === a.id), metal = a.unit === 'gram', b = open && metal ? purchase(open) : null, then = open && gramThen(open);
   // The split only explains the whole gain while the holding is still exactly what was bought.
@@ -22,7 +24,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
     <Link className="back" href="/assets">{t(['كل الأصول', 'All assets'])}</Link>
     <div className="hero"><div><h1>{a.name}</h1><p className="s">{categoryName(h, f)} {pound ? null : <Chip k={status} f={f} />} {h.pricedOn ? t(['بسعر يوم ', 'priced ']) + dateText(h.pricedOn, view.lang) : ''}</p>
       <div className="big"><Num>{h.value ? f.whole(h.value) : '—'}</Num> <small>{f.unit}</small></div>{h.value === null ? <p className="s">{t(['مالوش سعر، فمش محسوب في ثروتك.', 'It has no price, so it is not counted in your wealth.'])}</p> : pound ? null : <p><Gain g={h.gain} of={p.cost} f={f} /> {h.gain?.isZero() === false ? t(['على اللي لسه معاك', 'on what you still hold']) : ''}</p>}<Rename id={a.id} name={a.name} lang={view.lang} /></div>
-      <div className="act"><Link className="btn p" href={`/transactions/new?asset=${a.id}&type=${a.category === 'cash' ? 'deposit' : 'buy'}`}>{t(['سجّل معاملة', 'Record a transaction'])}</Link>{pound ? null : <Link className="btn" href={`/transactions/new?type=value&asset=${a.id}`}>{t(['حدّث السعر', 'Update price'])}</Link>}{!pound && a.priceMode === 'manual' && symbol && market[symbol] ? <FollowMarket id={a.id} lang={view.lang} /> : null}</div></div>
+      <div className="act"><Link className="btn p" href={`/transactions/new?asset=${a.id}&type=${a.category === 'cash' ? 'deposit' : 'buy'}`}>{t(['سجّل معاملة', 'Record a transaction'])}</Link>{pound ? null : <Link className="btn" href={`/transactions/new?type=value&asset=${a.id}`}>{t(['حدّث السعر', 'Update price'])}</Link>}{!pound && a.priceMode === 'manual' && symbol && market[symbol] ? <FollowMarket id={a.id} lang={view.lang} /> : null}<ClearAsset lang={view.lang} id={a.id} name={a.name} transactions={every.filter(own).length} linked={every.filter(x => !own(x)).length} /></div></div>
     {!pound && p.cost === null && open ? <div className="note warn mb"><span>{t(['سعر الشرا ناقص، فمش هنقدر نقولك كسبان ولا خسران.', 'The purchase price is missing, so we can’t tell whether you gained or lost.'])} <Link href={`/transactions/${open.id}/edit`} style={{ textDecoration: 'underline' }}>{t(['اكتب سعر الشرا', 'Enter what you paid'])}</Link></span></div> : null}
     <div className="cards"><section className="card"><h2>{t(['التفاصيل', 'Details'])}</h2><dl>
       {row(pound ? ['الرصيد', 'Balance'] : ['الكمية', 'Quantity'], <><Num>{f.quantity(a, p.quantity)}</Num> {f.unitName(a)}</>)}

@@ -87,6 +87,25 @@ describe.skipIf(!owner)('database isolation', () => {
     expect([await count(mona, 'assets'), await count(mona, 'transactions'), await count(karim, 'assets')]).toEqual(others);
     await person(me, q => q('delete from app.profiles'));
   });
+  test('clearing one asset keeps what other records are worth, and never reaches another person', async () => {
+    const [me, a, b, shares, loan] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string];
+    await person(me, async q => {
+      await q("insert into app.profiles (user_id, consent_text) values ($1, 'I agree that my records are stored.')", [me]); await newAsset(q, a, me); await newAsset(q, b, me); await newDeposit(q, randomUUID(), me, a);
+      await q("insert into app.assets (id, user_id, category, name, unit, currency, price_mode) values ($1, $2, 'stocks', 'S', 'share', 'EGP', 'manual')", [shares, me]);
+      await q("insert into app.liabilities (id, user_id, name, currency) values ($1, $2, 'Loan', 'EGP')", [loan, me]);
+      const tx = (cols: string, vals: string, args: unknown[]) => q(`insert into app.transactions (id, user_id, occurred_on, ${cols}) values ($1, $2, '2026-12-02', ${vals})`, [randomUUID(), me, ...args]);
+      await tx('type, asset_id, to_asset_id, amount', "'transfer', $3, $4, 200", [a, b]); await tx('type, asset_id, to_asset_id, amount', "'transfer', $3, $4, 50", [b, a]);
+      await tx('type, asset_id, account_id, quantity, amount', "'buy', $3, $4, 2, 100", [shares, a]); await tx('type, liability_id, account_id, amount', "'borrow', $3, $4, 10", [loan, a]);
+    });
+    expect((await person(karim, q => q('select app.clear_asset($1) as done', [a]))).rows).toEqual([{ done: false }]);
+    await expect(jobs.query('select app.clear_asset($1)', [a])).rejects.toThrow(/permission denied/);
+    expect((await person(me, q => q('select app.clear_asset($1) as done', [a]))).rows).toEqual([{ done: true }]);
+    expect((await person(me, q => q('select type, asset_id, to_asset_id, account_id, liability_id, amount from app.transactions order by seq'))).rows).toEqual([
+      { type: 'deposit', asset_id: b, to_asset_id: null, account_id: null, liability_id: null, amount: '200.00' }, { type: 'withdraw', asset_id: b, to_asset_id: null, account_id: null, liability_id: null, amount: '50.00' },
+      { type: 'buy', asset_id: shares, to_asset_id: null, account_id: null, liability_id: null, amount: '100.00' }, { type: 'borrow', asset_id: null, to_asset_id: null, account_id: null, liability_id: loan, amount: '10.00' }]);
+    expect((await person(me, q => q('select app.clear_asset($1) as done', [a]))).rows).toEqual([{ done: false }]);
+    await person(me, q => q('delete from app.profiles'));
+  });
   test('people cannot invent market prices or snapshots', async () => {
     await expect(person(mona, q => q("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 1, 'x', now())"))).rejects.toThrow(/permission denied/);
     await expect(person(mona, q => q("insert into app.snapshots values ($1, '2026-12-01', 1, 1, 0, 0, '{}', '{}', '[]')", [mona]))).rejects.toThrow(/permission denied/);

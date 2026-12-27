@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { calculate } from '@/lib/ledger';
 import { isId, prepareAsset, prepareTx, problemText, type Errors, type Prepared, type Values } from '@/lib/entry';
-import { CLEAR_WORD, isClearWord, today, tr, type Lang } from '@/lib/i18n';
+import { today, tr, type Lang } from '@/lib/i18n';
 import type { DayPrices, Market, Portfolio } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
 import { asPerson, type Query } from '@/server/db';
@@ -113,10 +113,19 @@ export async function renameAsset(assetId: unknown, name: unknown): Promise<Resu
 }
 
 /** Clears every asset with its transactions and the daily totals. Liabilities go too only when the person says so. */
-export async function clearAssets(word: unknown, withLiabilities: unknown): Promise<Result> {
-  return change(async ({ q, lang }) => {
-    if (typeof word !== 'string' || !isClearWord(word)) return refuse(lang, `اكتب «${CLEAR_WORD[0]}» للتأكيد.`, `Type “${CLEAR_WORD[1]}” to confirm.`);
+export async function clearAssets(withLiabilities: unknown): Promise<Result> {
+  return change(async ({ q }) => {
     await q('select app.clear_assets($1)', [withLiabilities === true]);
     return { ok: true, id: '' };
+  });
+}
+
+/** Clears one asset and its transactions for good. Other records linked to it keep their balances. */
+export async function clearAsset(assetId: unknown): Promise<Result> {
+  return change(async ({ q, lang }) => {
+    // Already gone, for example from a second tap or another tab, is what the person asked for.
+    if (!isId(assetId)) return refuse(lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
+    await q('select app.clear_asset($1)', [assetId]);
+    return { ok: true, id: assetId };
   });
 }

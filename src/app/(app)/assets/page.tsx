@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ClearAssets } from '@/components/buttons';
 import { Sources } from '@/components/sources';
 import { Allocation, AssetRow, Dot, Empty, Gain, Num } from '@/components/ui';
 import { CATEGORY, CURRENCY, dateText } from '@/lib/i18n';
@@ -18,6 +19,7 @@ export default async function Assets({ searchParams }: { searchParams: Promise<R
   const href = (k?: string) => `/assets?${new URLSearchParams({ ...(k ? { type: k } : {}), ...(word ? { q: one('q') } : {}), ...(sort === 'gain' ? { sort } : {}) })}`;
   const debts = portfolio.liabilities.map(l => ({ l, d: totals.ledger.debts.get(l.id)! })).filter(x => x.d.count);
   return <>
+    {portfolio.assets.length ? <div className="act topright"><ClearAssets small lang={view.lang} assets={portfolio.assets.length} transactions={portfolio.transactions.filter(x => !x.liabilityId).length} days={book.snapshots.length} debts={portfolio.liabilities.length} /></div> : null}
     <div className="hero"><div><h1>{t(['الأصول', 'Assets'])}</h1><p className="s">{t(['كل اللي تملكه، قبل خصم الالتزامات.', 'Everything you own, before liabilities.'])}</p><div className="big"><Num>{f.whole(totals.totalAssets)}</Num> <small>{f.unit}</small></div></div><div className="act"><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></div></div>
     {totals.totalAssets.gt(0) ? <Allocation totals={totals} /> : null}
     {held.length ? <form className="filters" style={{ maxWidth: 'none' }}><div className="seg" role="group" aria-label={t(['النوع', 'Type'])}>{[undefined, ...present].map(k => <Link key={k ?? 'all'} className="btn t" style={{ borderRadius: 99, ...(k === type ? { background: 'var(--primary)', color: 'var(--on-primary)' } : {}) }} aria-current={k === type ? 'true' : undefined} href={href(k)}>{k ? t(CATEGORY[k]) : t(['الكل', 'All'])}</Link>)}</div>
@@ -32,7 +34,6 @@ export default async function Assets({ searchParams }: { searchParams: Promise<R
       {debts.length ? null : <p className="s">{t(['مفيش التزامات.', 'No liabilities.'])}</p>}
       <div className="note"><span>{t(['صافي ثروتك', 'Net worth'])}: <Num>{f.whole(totals.totalAssets)} − {f.whole(totals.totalLiabilities)} = <b>{f.whole(totals.netWorth)}</b></Num> {f.unit}</span></div>
       <div className="act" style={{ marginTop: 14 }}><Link className="btn" href="/transactions/new?type=borrow">{t(['أضف التزام', 'Add a liability'])}</Link>{debts.some(x => x.d.balance.gt(0)) ? <Link className="btn" href="/transactions/new?type=repay">{t(['سجّل سداد', 'Record a repayment'])}</Link> : null}</div></section>
-    {held.length ? <p className="gap"><Link className="back" href="/settings#clear">{t(['امسح كل أصولي', 'Clear all my assets'])}</Link></p> : null}
     <Sources book={book} />
   </>;
 }
