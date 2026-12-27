@@ -104,3 +104,6 @@ a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center}.
 .pill{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:99px;color:var(--text-secondary);font-size:14px;font-weight:600}.pill[aria-current=true]{background:var(--selected);color:var(--text-primary)}
 .up,.down{white-space:nowrap}
 .due{margin:0;padding:0;list-style:none;max-height:340px;overflow:auto}.due li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border)}.due li:first-child{border-top:0}.due .done>span:first-child{color:var(--text-secondary)}.due b{color:var(--text-link)}.act form.full{display:block;flex:1 1 100%;max-width:520px}
+.tool:hover{border-color:var(--border-strong)}.tool h2{margin-bottom:4px}.pickrow{cursor:pointer}.pickrow input[type=checkbox]{width:22px;height:22px;margin-inline-end:10px;vertical-align:-5px;accent-color:var(--primary)}
+.meter{height:12px;border-radius:6px;background:var(--border);overflow:hidden;margin:12px 0 8px}.meter i{display:block;height:100%;border-radius:6px;background:var(--primary)}.picks{border:0;padding:0;margin:20px 0}.picks legend{font-weight:600;margin-bottom:6px}
+.card .head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}

@@ -6,7 +6,7 @@ export async function GET() {
   const { id } = await requirePerson();
   const copy = await asPerson(id, async q => {
     const out: Record<string, unknown> = { exportedAt: new Date().toISOString() };
-    for (const [name, order] of [['profiles', 'user_id'], ['assets', 'created_at'], ['liabilities', 'created_at'], ['certificates', 'asset_id'], ['circles', 'asset_id'], ['transactions', 'seq'], ['transaction_revisions', 'changed_at'], ['snapshots', 'on_date']] as const) {
+    for (const [name, order] of [['profiles', 'user_id'], ['assets', 'created_at'], ['liabilities', 'created_at'], ['certificates', 'asset_id'], ['circles', 'asset_id'], ['transactions', 'seq'], ['transaction_revisions', 'changed_at'], ['snapshots', 'on_date'], ['zakat', 'user_id'], ['goals', 'id']] as const) {
       out[name] = (await q(`select * from app.${name} where user_id = $1 order by ${order}`, [id])).rows;
     }
     return out;

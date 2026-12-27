@@ -1,6 +1,8 @@
 import 'server-only';
 import type { Asset, DayPrices, Liability, Market, MarketSymbol, Portfolio, Snapshot, Tx } from '@/lib/types';
 import type { Certificate, Circle, Plans } from '@/lib/savings';
+import type { Goal } from '@/lib/goals';
+import { DEFAULTS, type ZakatRules } from '@/lib/zakat';
 import type { Query } from './db';
 
 const iso = (x: Date | null) => (x ? x.toISOString() : null);
@@ -64,4 +66,13 @@ export async function loadPlans(q: Query, userId: string): Promise<Plans> {
     certificates: certificates.rows.map((c): Certificate => ({ assetId: c.asset_id, rates: c.rates.map(String), pays: c.pays, startsOn: c.starts_on, endsOn: c.ends_on })),
     circles: circles.rows.map((c): Circle => ({ assetId: c.asset_id, liabilityId: c.liability_id, installment: c.installment, every: c.every, members: c.members, turn: c.turn, startsOn: c.starts_on, paidBefore: c.paid_before, receivedBefore: c.received_before })),
   };
+}
+
+export async function loadZakat(q: Query, userId: string): Promise<ZakatRules> {
+  const r = (await q('select * from app.zakat where user_id = $1', [userId])).rows[0];
+  return r ? { nisab: r.nisab, year: r.year, jewellery: r.jewellery, savings: r.savings, debts: r.debts, dates: r.dates, since: r.since, picks: r.picks } : DEFAULTS;
+}
+
+export async function loadGoals(q: Query, userId: string): Promise<Goal[]> {
+  return (await q('select id, name, target, currency, due_on, assets from app.goals where user_id = $1 order by created_at, id', [userId])).rows.map(r => ({ id: r.id, name: r.name, target: r.target, currency: r.currency, dueOn: r.due_on, assets: r.assets }));
 }

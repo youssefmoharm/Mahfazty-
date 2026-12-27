@@ -125,6 +125,14 @@ describe.skipIf(!owner)('database isolation', () => {
     expect((await person(me, q => q('select (select count(*) from app.circles)::int + (select count(*) from app.certificates)::int + (select count(*) from app.liabilities)::int as n'))).rows).toEqual([{ n: 0 }]);
     await person(me, q => q('delete from app.profiles'));
   });
+  test('zakat choices and goals are private', async () => {
+    const goal = randomUUID(); await person(mona, async q => { await q("insert into app.zakat (user_id, nisab, year, jewellery, savings, debts, dates) values ($1, 'silver', 'lunar', true, 'principal', true, 'each')", [mona]); await q("insert into app.goals (id, user_id, name, target, currency) values ($1, $2, 'car', 100, 'EGP')", [goal, mona]); });
+    for (const who of [karim, null]) for (const table of ['zakat', 'goals']) expect((await person(who, q => q(`select 1 from app.${table}`))).rowCount, table).toBe(0);
+    expect((await person(karim, q => q('delete from app.goals where id = $1', [goal]))).rowCount).toBe(0); expect((await person(karim, q => q('update app.goals set target = 1 where id = $1', [goal]))).rowCount).toBe(0);
+    await expect(person(karim, q => q("insert into app.goals (id, user_id, name, target, currency) values ($1, $2, 'x', 1, 'EGP')", [randomUUID(), mona]))).rejects.toThrow(/row-level security/);
+    await expect(jobs.query('select 1 from app.goals')).rejects.toThrow(/permission denied/); await expect(jobs.query('select 1 from app.zakat')).rejects.toThrow(/permission denied/);
+    expect((await person(mona, q => q('delete from app.goals'))).rowCount).toBe(1);
+  });
   test('people cannot invent market prices or snapshots', async () => {
     await expect(person(mona, q => q("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 1, 'x', now())"))).rejects.toThrow(/permission denied/);
     await expect(person(mona, q => q("insert into app.snapshots values ($1, '2026-12-01', 1, 1, 0, 0, '{}', '{}', '[]')", [mona]))).rejects.toThrow(/permission denied/);

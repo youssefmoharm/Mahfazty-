@@ -14,7 +14,7 @@ import { Input, Line, Pick, Select, focusError, type FieldKit } from './fields';
 import { Num } from './ui';
 
 export interface Account { id: string; name: string; currency: Currency }
-function useForm(lang: Lang, start: Values, today: string) {
+export function useForm(lang: Lang, start: Values, today: string) {
   const t = tr(lang), router = useRouter(), [v, setV] = useState(start), [errors, setErrors] = useState<Errors>({}), [pending, go] = useTransition();
   const kit: FieldKit = { v, errors, t, today, set: (k, x) => { setV({ ...v, [k]: x, ...(k === 'currency' ? { accountId: '' } : {}) }); setErrors({ ...errors, [k]: '', form: '' }); } };
   const send = (work: () => Promise<Result>, then: (id: string) => void) => go(async () => {
@@ -22,7 +22,7 @@ function useForm(lang: Lang, start: Values, today: string) {
   });
   return { t, router, v, kit, errors, pending, send };
 }
-const Bad = ({ errors }: { errors: Errors }) => (errors.form ? <p className="err" role="alert" tabIndex={-1} style={{ marginBottom: 12 }}>{errors.form}</p> : null);
+export const Bad = ({ errors }: { errors: Errors }) => (errors.form ? <p className="err" role="alert" tabIndex={-1} style={{ marginBottom: 12 }}>{errors.form}</p> : null);
 const count = (x: string | undefined) => { const n = Number(readNumber(x) ?? 0); return Number.isInteger(n) ? n : 0; };
 
 /** Reads the terms far enough to show what they add up to while someone types. */
