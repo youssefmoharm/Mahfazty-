@@ -1,0 +1,46 @@
+{
+  "name": "mahfazty",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "brand": "node scripts/sync-brand.mjs",
+    "dev": "npm run brand && next dev",
+    "build": "npm run brand && next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node e2e/run.mjs",
+    "db:migrate": "node scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/alexandria": "^6.0.1",
+    "@fontsource-variable/cairo": "^6.0.0",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@neon/auth": "^0.10.0",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
+    "bidi-js": "^1.1.0",
+    "decimal.js": "^10.6.0",
+    "next": "^16.5.3",
+    "nodemailer": "^8.0.11",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "better-auth": "~1.7.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

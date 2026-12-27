@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["fra1"],
+  "schedules": {
+    "prices": { "path": "/api/cron/prices", "schedule": "5 * * * *", "requestMethod": "GET" },
+    "daily": { "path": "/api/cron/daily", "schedule": "0 20 * * *", "requestMethod": "GET" },
+    "backup": { "path": "/api/cron/backup", "schedule": "30 2,8,14,20 * * *", "requestMethod": "GET" }
+  }
+}

@@ -1,0 +1,34 @@
+/* Type, spacing and radius tokens.
+   Use with the font shorthand: font: var(--type-body). Amounts use Western digits 0-9, which Figtree sets at equal width with font-variant-numeric: tabular-nums. Figtree has no Arabic letters, so Arabic falls through to Alexandria or Cairo. */
+:root {
+  --type-display: 600 2.75rem/1.2 Figtree, Alexandria, sans-serif;
+  --type-net-worth: 600 2.5rem/1.2 Figtree, Alexandria, sans-serif;
+  --type-page-title: 600 1.75rem/1.3 Figtree, Alexandria, sans-serif;
+  --type-section-heading: 600 1.25rem/1.4 Figtree, Alexandria, sans-serif;
+  --type-card-heading: 700 1rem/1.5 Figtree, Cairo, sans-serif;
+  --type-body: 400 1rem/1.65 Figtree, Cairo, sans-serif;
+  --type-body-strong: 600 1rem/1.65 Figtree, Cairo, sans-serif;
+  --type-label: 600 0.875rem/1.5 Figtree, Cairo, sans-serif;
+  --type-caption: 400 0.8125rem/1.55 Figtree, Cairo, sans-serif;
+  --type-figure-large: 700 1.25rem/1.4 Figtree, Cairo, sans-serif;
+  --type-figure: 600 0.9375rem/1.5 Figtree, Cairo, sans-serif;
+  --type-table: 400 0.9375rem/1.5 Figtree, Cairo, sans-serif;
+  --type-navigation: 600 0.9375rem/1.5 Figtree, Cairo, sans-serif;
+  --type-button: 700 0.9375rem/1.4 Figtree, Cairo, sans-serif;
+  --type-input: 400 1rem/1.5 Figtree, Cairo, sans-serif;
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-20: 1.25rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --space-40: 2.5rem;
+  --space-56: 3.5rem;
+  --space-72: 4.5rem;
+  --radius-small: 6px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-sheet: 20px;
+  --radius-pill: 999px;
+}
