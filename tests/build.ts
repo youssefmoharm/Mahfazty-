@@ -17,6 +17,6 @@ let n = 0;
 export type Short = Partial<Omit<Tx, 'type'>> & { type: Tx['type'] };
 export const tx = (x: Short): Tx => ({
   id: `t${++n}`, seq: n, date: '2026-12-01', assetId: null, toAssetId: null, accountId: null, liabilityId: null, quantity: null, amount: null,
-  currency: 'EGP', rate: '1', price: null, cost: null, fee: null, memo: null, createdAt: '2026-12-01T00:00:00Z', deletedAt: null, edits: 0, ...x,
+  currency: 'EGP', rate: '1', price: null, cost: null, gift: false, making: null, dayPrice: null, daySource: null, fee: null, memo: null, createdAt: '2026-12-01T00:00:00Z', deletedAt: null, edits: 0, ...x,
 });
 export const book = (...list: Short[]): Portfolio => ({ assets: ASSETS, liabilities: DEBTS, transactions: list.map(tx) });

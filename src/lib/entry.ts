@@ -1,13 +1,13 @@
 // Reads the forms. The browser runs this to preview a change and the server runs it again,
 // on its own copy of the records, before saving anything.
-import { calculate, D, isPound, rateOf, type Problem, type Totals } from './ledger';
+import { calculate, D, isPound, priceOn, rateOf, type Problem, type Totals } from './ledger';
 import { FORM, dateText, formsOf, purityName, PURITY, tr, CURRENCY, type Lang, type Pair } from './i18n';
 import { digits, readNumber } from './format';
-import { CATEGORIES, CURRENCIES, TX_TYPES, type Asset, type Category, type Currency, type Liability, type Market, type Portfolio, type Tx, type TxType } from './types';
+import { CATEGORIES, CURRENCIES, TX_TYPES, type Asset, type Category, type Currency, type DayPrices, type Liability, type Market, type Portfolio, type Tx, type TxType } from './types';
 
 export type Values = Record<string, string>;
 export type Errors = Record<string, string>;
-export interface Context { portfolio: Portfolio; market: Market; today: string; lang: Lang }
+export interface Context { portfolio: Portfolio; market: Market; today: string; lang: Lang; /** Prices on the purchase date, when they are known. */ day?: DayPrices | null }
 export interface Prepared {
   errors: Errors;
   tx?: Tx;
@@ -30,11 +30,12 @@ function reader(v: Values, c: Context) {
   const errors: Errors = {}, t = tr(c.lang);
   return {
     errors, t,
-    number(k: string, places: number, required = true, max = '999999999999'): string | null {
+    number(k: string, places: number, required = true, max = '999999999999', zero = false): string | null {
       const x = readNumber(v[k]);
       if (x === undefined) { errors[k] = t(BAD); return null; }
       const n = x === null ? null : new D(x).toDecimalPlaces(places);
       if (n?.gt(max)) { errors[k] = t(BIG); return null; }
+      if (n?.isZero() && zero) return '0';
       if (!n || !n.gt(0)) { if (required) errors[k] = t(NEED); return null; }
       return n.toFixed();
     },
@@ -53,9 +54,29 @@ function reader(v: Values, c: Context) {
 
 const blank = (id: string, type: TxType, date: string, seq: number): Tx => ({
   id, seq, type, date, assetId: null, toAssetId: null, accountId: null, liabilityId: null, quantity: null, amount: null,
-  currency: 'EGP', rate: '1', price: null, cost: null, fee: null, memo: null, createdAt: new Date().toISOString(), deletedAt: null, edits: 0,
+  currency: 'EGP', rate: '1', price: null, cost: null, gift: false, making: null, dayPrice: null, daySource: null, fee: null, memo: null, createdAt: new Date().toISOString(), deletedAt: null, edits: 0,
 });
 const lastSeq = (p: Portfolio) => p.transactions.reduce((m, x) => Math.max(m, x.seq), 0) + 1;
+
+/** Reads how an asset was come by. What it cost is always needed, because nothing can say whether it gained without it. */
+function readPurchase(r: ReturnType<typeof reader>, v: Values, c: Context, asset: Asset, x: Tx) {
+  const metal = asset.unit === 'gram', before = { on: asset.acquiredOn, price: x.dayPrice, source: x.daySource };
+  x.gift = v.gift === 'yes'; x.making = x.dayPrice = x.daySource = null;
+  const on = asset.acquiredOn = r.day('acquiredOn', metal);
+  if (metal) {
+    const typed = r.number('dayPrice', 6, false), found = on && c.day?.date === on ? priceOn(asset, c.day) : null;
+    if (typed) x.dayPrice = typed;
+    else if (found) { x.dayPrice = found; x.daySource = c.day!.source; }
+    else if (before.source && before.on === on) { x.dayPrice = before.price; x.daySource = before.source; }
+  }
+  // A gift of gold is worth its metal on the day, unless the person says otherwise.
+  const worth = x.gift && x.dayPrice && x.quantity ? new D(x.dayPrice).times(x.quantity).toDecimalPlaces(2) : null;
+  x.cost = r.number('cost', 2, !worth?.gt(0)) ?? (r.errors.cost || !worth ? null : worth.toFixed());
+  if (metal && !x.gift) {
+    x.making = r.number('making', 2, false, undefined, true);
+    if (x.making && x.cost && new D(x.making).gte(x.cost)) r.errors.making = r.t(['المصنعية لازم تكون أقل من اللي دفعته كله.', 'The making charge has to be less than everything you paid.']);
+  }
+}
 
 /** Turns the answers into a new asset and its first transaction. */
 export function prepareAsset(v: Values, ids: { asset: string; tx: string }, c: Context): Prepared {
@@ -94,7 +115,7 @@ export function prepareAsset(v: Values, ids: { asset: string; tx: string }, c: C
     tx.currency = currency; const rate = rateOf(currency, c.market);
     if (rate) tx.rate = rate.toFixed(); else errors.currency = t(['سعر العملة دي مش متاح دلوقتي.', 'There is no rate for this currency right now.']);
   }
-  if (!pound) { tx.cost = r.number('cost', 2, false); asset.acquiredOn = r.day('acquiredOn', false); }
+  if (!pound) readPurchase(r, v, c, asset, tx);
 
   const names = tr(c.lang), purity = purityName(asset);
   asset.name = typed ?? (metal ? `${names(CATEGORY_WORD[category])} ${purity ? names(purity) : ''} ${names(FORM[asset.form!]!)}`.trim() : category === 'cash' ? (pound ? names(['كاش', 'Cash']) : names(CURRENCY[currency])) : '');
@@ -128,7 +149,7 @@ export function prepareTx(v: Values, ids: { tx: string; liability: string }, c: 
   const x = editing ? { ...editing, edits: editing.edits + 1 } : blank(ids.tx, type, c.today, lastSeq(p));
   const date = r.day('date'); if (date) x.date = date;
   x.memo = r.text('memo', 200); x.fee = null; x.accountId = null;
-  let liabilities = p.liabilities, liability: Liability | undefined;
+  let liabilities = p.liabilities, liability: Liability | undefined, bought: Asset | undefined;
 
   if (type === 'borrow') {
     const name = r.text('name'), old = editing && p.liabilities.find(l => l.id === editing.liabilityId);
@@ -156,7 +177,7 @@ export function prepareTx(v: Values, ids: { tx: string; liability: string }, c: 
 
   if (type === 'open' || type === 'value') {
     x.price = asset && isPound(asset) ? '1' : r.number('price', 6);
-    if (type === 'open') x.cost = asset && isPound(asset) ? null : r.number('cost', 2, false);
+    if (type === 'open' && asset && !isPound(asset)) { bought = { ...asset }; readPurchase(r, v, c, bought, x); }
     if (type === 'value' && asset && asset.category !== 'cash') { x.currency = asset.currency; x.rate = editing?.currency === asset.currency ? editing.rate : rateOf(asset.currency, c.market)?.toFixed() ?? '1'; }
   } else {
     x.amount = r.number('amount', 2);
@@ -176,13 +197,13 @@ export function prepareTx(v: Values, ids: { tx: string; liability: string }, c: 
   if (Object.keys(errors).length) return { errors };
 
   // A price typed by hand stays in force until the person goes back to the market price.
-  const assets = type === 'value' && asset!.priceMode === 'market' ? p.assets.map(a => (a.id === asset!.id ? { ...a, priceMode: 'manual' as const } : a)) : p.assets;
+  const assets = type === 'value' && asset!.priceMode === 'market' ? p.assets.map(a => (a.id === asset!.id ? { ...a, priceMode: 'manual' as const } : a)) : bought ? p.assets.map(a => (a.id === bought!.id ? bought! : a)) : p.assets;
   const next: Portfolio = { assets, liabilities, transactions: editing ? p.transactions.map(y => (y.id === x.id ? x : y)) : [...p.transactions, x] };
   const after = calculate(next, c.market), problem = after.ledger.problems[0];
   if (problem) errors[fieldOf(problem, x)] = problem.tx.id === x.id ? ownProblem(problem, next, c) : problemText(problem, next, c.lang);
   const same = (y: Tx) => y.type === x.type && y.date === x.date && y.assetId === x.assetId && y.toAssetId === x.toAssetId && (type === 'borrow' || y.liabilityId === x.liabilityId)
     && [[y.amount, x.amount], [y.quantity, x.quantity], [y.price, x.price]].every(([a, b]) => (a && b ? new D(a).eq(b) : a === b));
-  return { errors, tx: x, liability, next, after, twin: !editing && p.transactions.some(y => !y.deletedAt && same(y)) };
+  return { errors, tx: x, liability, asset: bought, next, after, twin: !editing && p.transactions.some(y => !y.deletedAt && same(y)) };
 }
 
 function fieldOf(p: Problem, x: Tx) {
@@ -206,6 +227,7 @@ export function problemText(p: Problem, next: Portfolio, lang: Lang) {
 export function valuesOf(x: Tx, p: Portfolio): Values {
   const a = p.assets.find(y => y.id === x.assetId), num = (s: string | null) => (s ? digits(s, 6, true).replace(/,/g, '') : '');
   return {
+    ...(x.type === 'open' ? { gift: x.gift ? 'yes' : 'no', acquiredOn: a?.acquiredOn ?? '', ...(x.making !== null ? { making: x.making === '0' ? '0' : num(x.making) } : {}), ...(x.dayPrice && !x.daySource ? { dayPrice: num(x.dayPrice) } : {}) } : {}),
     type: x.type, date: x.date, assetId: x.assetId ?? '', toAssetId: x.toAssetId ?? '', accountId: x.accountId ?? '', liabilityId: x.liabilityId ?? '',
     name: p.liabilities.find(l => l.id === x.liabilityId)?.name ?? '', currency: x.currency, rate: x.currency === 'EGP' ? '' : num(x.rate),
     quantity: x.quantity ? num(a?.unit === 'own' ? new D(x.quantity).times(100).toFixed() : x.quantity) : '', amount: num(x.amount), fee: num(x.fee), price: num(x.price), cost: num(x.cost), memo: x.memo ?? '',

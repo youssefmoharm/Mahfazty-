@@ -52,8 +52,14 @@ export interface Tx {
   /** Pounds per unit of `currency` on the day. */
   rate: string;
   price: string | null;
-  /** Total cost in pounds, for an asset that was already owned. */
+  /** Total cost in pounds, for an asset that was already owned. For a gift, what it was worth on the day it arrived. */
   cost: string | null;
+  gift: boolean;
+  /** Making charge in pounds, only when the person entered it. */
+  making: string | null;
+  /** Pounds per gram at the asset's own purity on the day it was bought, and who published it; no source means the person entered it. */
+  dayPrice: string | null;
+  daySource: string | null;
   fee: string | null;
   memo: string | null;
   createdAt: string;
@@ -67,6 +73,11 @@ export interface Portfolio { assets: Asset[]; liabilities: Liability[]; transact
 export type MarketSymbol = 'gold' | 'silver' | Exclude<Currency, 'EGP'>;
 export interface MarketPrice { price: string; source: string; observedAt: string }
 export type Market = Partial<Record<MarketSymbol, MarketPrice>>;
+
+/** Prices of one past day, in the same units as `Market`. */
+export interface DayPrices { date: string; source: string; prices: Partial<Record<MarketSymbol, string>> }
+/** Earlier days are not looked up: the official pound rate was far from the one gold was sold at in Egypt until the float of 6 March 2024. */
+export const FIRST_DAY = '2024-03-07';
 
 export interface CategorySnapshot { value: string; put: string; income: string }
 export interface Snapshot {

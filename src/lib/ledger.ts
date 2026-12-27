@@ -2,7 +2,7 @@
 // again from the transactions, so an edit or a deletion can never leave a
 // total out of step with the history. No database or screen code in this file.
 import Decimal from 'decimal.js';
-import type { Asset, Category, CategorySnapshot, Currency, Market, MarketSymbol, Portfolio, Snapshot, Tx } from './types';
+import type { Asset, Category, CategorySnapshot, Currency, DayPrices, Market, MarketSymbol, Portfolio, Snapshot, Tx } from './types';
 
 export const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 export type D = Decimal;
@@ -197,6 +197,40 @@ export function value(asset: Asset, position: Position, market: Market): Valued 
   }
   const v = position.quantity.isZero() ? ZERO : price && rate ? money(position.quantity.times(price).times(rate)) : null;
   return { ...base, price, rate, value: v, gain: v && position.cost ? v.minus(position.cost) : null, source, pricedOn, sourceName };
+}
+
+/** Pounds on a past day for one gram at the asset's purity, or for one unit of its currency. */
+export function priceOn(a: Pick<Asset, 'category' | 'fineness' | 'currency'>, day: DayPrices | null | undefined): string | null {
+  const metal = a.category === 'gold' || a.category === 'silver', p = metal ? day?.prices[a.category as 'gold'] : a.category === 'cash' && a.currency !== 'EGP' ? day?.prices[a.currency] : undefined;
+  return p ? new D(p).times(metal ? a.fineness ?? 1000 : 1000).div(1000).toDecimalPlaces(metal ? 2 : 6).toFixed() : null;
+}
+
+export interface Purchase {
+  paid: D;
+  /** What the metal alone was worth on the day. */
+  metal: D | null;
+  making: D | null;
+  /** The making charge was worked out and not entered. */
+  worked: boolean;
+  /** The price paid was below the metal's value that day, so one of the answers or the day's price is off. */
+  short: boolean;
+}
+/** Splits what was paid for gold or silver into the metal and the making charge. What the person entered wins over a looked-up price. */
+export function purchase(x: Pick<Tx, 'cost' | 'quantity' | 'gift' | 'making' | 'dayPrice'>): Purchase | null {
+  if (!x.cost || !x.quantity) return null;
+  const paid = new D(x.cost), none = { paid, making: null, worked: false, short: false };
+  if (x.making !== null) return { ...none, metal: paid.minus(x.making), making: new D(x.making) };
+  const metal = x.dayPrice ? money(new D(x.quantity).times(x.dayPrice)) : null;
+  if (!metal || x.gift) return { ...none, metal };
+  return metal.gt(paid) ? { ...none, metal, short: true } : { paid, metal, making: paid.minus(metal), worked: true, short: false };
+}
+
+/** The price per gram on the day that the split rests on. A making charge the person entered outranks a looked-up price, so the price then follows from it. */
+export function gramThen(x: Pick<Tx, 'cost' | 'quantity' | 'gift' | 'making' | 'dayPrice' | 'daySource'>): { price: D; looked: boolean } | null {
+  if (x.dayPrice && !x.daySource) return { price: new D(x.dayPrice), looked: false };
+  const p = x.making !== null ? purchase(x) : null;
+  if (p) return { price: p.metal!.div(x.quantity!).toDecimalPlaces(2), looked: false };
+  return x.dayPrice ? { price: new D(x.dayPrice), looked: true } : null;
 }
 
 export interface Totals {

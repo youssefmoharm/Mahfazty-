@@ -7,18 +7,20 @@ import { prepareAsset, type Errors, type Values } from '@/lib/entry';
 import { formatter, type View } from '@/lib/format';
 import { CURRENCY, FORM, PURITY, formsOf, priceName, tr } from '@/lib/i18n';
 import { calculate } from '@/lib/ledger';
-import { CURRENCIES, type Category, type Market, type Portfolio } from '@/lib/types';
+import { CURRENCIES, type Category, type Currency, type Market, type Portfolio } from '@/lib/types';
 import { Input, Line, Pick, Select, focusError, type FieldKit } from './fields';
+import { PurchaseFields, PurchaseLines, useDay } from './purchase';
 import { Gain, Num } from './ui';
 
 export function AssetForm({ category, portfolio, market, view, today }: { category: Category; portfolio: Portfolio; market: Market; view: View; today: string }) {
   const t = tr(view.lang), f = formatter({ ...view, hide: false }), router = useRouter(), [pending, start] = useTransition(), [ids] = useState(() => ({ asset: crypto.randomUUID(), tx: crypto.randomUUID() }));
-  const [v, setV] = useState<Values>({ category, currency: 'EGP', fineness: category === 'gold' ? '875' : category === 'silver' ? '999' : '', form: formsOf(category)[0] ?? '', own: '100' });
+  const [v, setV] = useState<Values>({ category, currency: 'EGP', fineness: category === 'gold' ? '875' : category === 'silver' ? '999' : '', form: formsOf(category)[0] ?? '', own: '100', gift: 'no' });
   const [errors, setErrors] = useState<Errors>({});
-  const p = useMemo(() => prepareAsset(v, ids, { portfolio, market, today, lang: view.lang }), [v, ids, portfolio, market, today, view.lang]);
+  const metal = category === 'gold' || category === 'silver', pound = category === 'cash' && v.currency === 'EGP', whole = category === 'real_estate' || category === 'other';
+  const day = useDay(v.acquiredOn, metal || (category === 'cash' && !pound), today);
+  const p = useMemo(() => prepareAsset(v, ids, { portfolio, market, today, lang: view.lang, day: day.prices }), [v, ids, portfolio, market, today, view.lang, day.prices]);
   const now = useMemo(() => calculate(portfolio, market), [portfolio, market]);
   const kit: FieldKit = { v, errors, t, today, set: (k, x) => { setV({ ...v, [k]: x, ...(k === 'currency' ? { price: '' } : {}) }); if (errors[k]) setErrors({ ...errors, [k]: '' }); } };
-  const metal = category === 'gold' || category === 'silver', pound = category === 'cash' && v.currency === 'EGP', whole = category === 'real_estate' || category === 'other';
   const live = metal ? market[category] : category === 'cash' && v.currency !== 'EGP' ? market[v.currency as 'USD'] : undefined;
   const currencies = CURRENCIES.map((c): [string, string] => [c, t(CURRENCY[c])]);
 
@@ -32,7 +34,7 @@ export function AssetForm({ category, portfolio, market, view, today }: { catego
   }
   const held = p.asset && p.after?.holdings.find(h => h.asset.id === p.asset!.id);
   const price = (hint: string) => <Input k="price" kit={kit} label={metal ? ['سعر الجرام بالجنيه', 'Price per gram, in pounds'] : ['سعر الصرف بالجنيه', 'Rate in pounds']} hint={hint} />;
-  const cost = pound ? null : <><Input k="cost" kit={kit} label={['دفعت فيه كام؟', 'What did you pay?']} hint={t(['الإجمالي بالجنيه. من غيره مش هنقدر نحسب المكسب.', 'The total, in pounds. Without it, a gain can’t be worked out.'])} /><Input k="acquiredOn" kit={kit} kind="date" label={['تاريخ الشراء', 'Purchase date']} /></>;
+  const kind = { category, currency: v.currency as Currency, fineness: v.fineness || null, unit: metal ? 'gram' : category === 'cash' ? 'money' : whole ? 'own' : 'share' } as const;
 
   return (
     <form noValidate onSubmit={submit}>
@@ -61,9 +63,9 @@ export function AssetForm({ category, portfolio, market, view, today }: { catego
           {category === 'other' ? <Input k="kind" kit={kit} kind="text" label={['النوع', 'Category']} hint={t(['مثلًا: عربية، شركة، مقتنيات', 'For example: car, business, collectibles'])} /> : null}
           <Input k="price" kit={kit} label={['قيمته كلها دلوقتي بالجنيه', 'Its full value now, in pounds']} hint={t(['تقديرك أنت، وهيظهر إنه تقديري.', 'Your own estimate, and shown as one.'])} />
         </> : null}
+        {pound ? null : <PurchaseFields {...{ kit, day, f }} asset={kind} />}
       </div>
-      {pound ? null : <details className="more" style={{ marginTop: 16 }} open={['cost', 'acquiredOn', 'own'].some(k => errors[k]) || undefined}><summary>{t(['تفاصيل أكتر (اختياري)', 'More details (optional)'])}</summary><div className="fields two" style={{ padding: '8px 0 4px' }}>
-        {cost}
+      {pound || category === 'stocks' || category === 'funds' || (category === 'cash' && !live) ? null : <details className="more" style={{ marginTop: 16 }} open={['own', 'price'].some(k => errors[k]) || undefined}><summary>{t(['تفاصيل أكتر (اختياري)', 'More details (optional)'])}</summary><div className="fields two" style={{ padding: '8px 0 4px' }}>
         {live && (metal || category === 'cash') ? price(t(['سيبه فاضي عشان يمشي مع سعر السوق.', 'Leave it empty to follow the market price.'])) : null}
         {metal ? <Input k="name" kit={kit} kind="text" label={['اسم مميز', 'Your own name for it']} /> : null}
         {whole ? <Input k="own" kit={kit} label={['نصيبك منه %', 'Your share, %']} /> : null}
@@ -74,9 +76,10 @@ export function AssetForm({ category, portfolio, market, view, today }: { catego
         <div className="big" style={{ fontSize: 28 }}><Num>{f.whole(held.value!)}</Num> <small>{f.unit}</small></div>
         {pound ? null : <p className="s"><Num>{f.quantity(held.asset, held.position.quantity)} × {f.price(p.tx.price!)}</Num> {t(priceName(held.asset))}{held.source === 'market' ? t(['، تقدير بسعر عالمي وممكن يختلف عن سعر المحل', ', estimated from world prices; shops may differ']) : ''}</p>}
         <dl style={{ marginTop: 8 }}><Line t={t} k={['صافي ثروتك دلوقتي', 'Net worth now']}><Num>{f.whole(now.netWorth)}</Num></Line><Line t={t} k={['بعد الحفظ', 'After saving']}><Num>{f.whole(p.after.netWorth)}</Num></Line>
-          {held.gain ? <Line t={t} k={['المكسب أو الخسارة', 'Gain or loss']}><Gain g={held.gain} of={held.position.cost} f={f} /></Line> : null}</dl>
+          {held.gain ? <Line t={t} k={['المكسب أو الخسارة', 'Gain or loss']}><Gain g={held.gain} of={held.position.cost} f={f} /></Line> : null}
+          {metal ? <PurchaseLines x={p.tx} f={f} /> : null}</dl>
       </> : <p className="s">{t(['اكتب البيانات، وهتشوف تأثيرها هنا قبل ما تحفظ.', 'Fill this in to see the effect here before you save.'])}</p>}</div>
-      {category === 'gold' || category === 'silver' ? v.form === 'jewellery' ? <div className="note" style={{ marginBottom: 20 }}><span>{t(['المصنعية مش محسوبة، لأنها غالبًا مش بترجع عند البيع.', 'Making charges are left out, because you usually don’t get them back when you sell.'])}</span></div> : null : null}
+      {metal ? <div className="note" style={{ marginBottom: 20 }}><span>{t(['القيمة دلوقتي من غير المصنعية، لأنها غالبًا مش بترجع عند البيع.', 'Today’s value leaves out the making charge, because you usually don’t get it back when you sell.'])}</span></div> : null}
       {errors.form ? <p className="err" role="alert" tabIndex={-1}>{errors.form}</p> : null}
       <div className="act"><button className="btn p" disabled={pending}>{t(pending ? ['بيتحفظ…', 'Saving…'] : ['أضف الأصل', 'Add asset'])}</button><Link className="btn" href="/assets">{t(['إلغاء', 'Cancel'])}</Link></div>
     </form>

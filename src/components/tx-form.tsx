@@ -9,6 +9,7 @@ import { CURRENCY, TYPE, dateText, priceName, tr, type Pair } from '@/lib/i18n';
 import { calculate, isPound, rateOf, type Totals } from '@/lib/ledger';
 import { CURRENCIES, TX_TYPES, type Asset, type Market, type Portfolio, type Tx, type TxType } from '@/lib/types';
 import { Input, Line, Pick, Select, focusError, type FieldKit } from './fields';
+import { PurchaseFields, PurchaseLines, useDay } from './purchase';
 import { Gain, Num } from './ui';
 
 interface Props { portfolio: Portfolio; market: Market; view: View; today: string; start: Values; editing?: Tx; lockType?: boolean; back: string }
@@ -59,7 +60,8 @@ export function TxForm({ portfolio, market, view, today, start, editing, lockTyp
   const [v, setV] = useState<Values>(() => settle(editing ? valuesOf(editing, portfolio) : { type: 'buy', date: today, currency: 'EGP', ...start }, portfolio, now, market, !!editing));
   const [errors, setErrors] = useState<Errors>({});
   const type = v.type as TxType, asset = portfolio.assets.find(a => a.id === v.assetId), list = choices(type, portfolio, now), accounts = accountsFor(type, v, portfolio, now);
-  const p = useMemo(() => prepareTx(v, ids, { portfolio, market, today, lang: view.lang }, editing), [v, ids, portfolio, market, today, view.lang, editing]);
+  const day = useDay(v.acquiredOn, type === 'open' && (asset?.unit === 'gram' || asset?.unit === 'money'), today);
+  const p = useMemo(() => prepareTx(v, ids, { portfolio, market, today, lang: view.lang, day: day.prices }, editing), [v, ids, portfolio, market, today, view.lang, editing, day.prices]);
   const kit: FieldKit = {
     v, errors, t, today,
     set: (k, x) => { const next = { ...v, [k]: x }; if (k === 'type') delete next.accountId; setV(settle(next, portfolio, now, market, !!editing)); setErrors(k === 'type' ? {} : { ...errors, [k]: '', form: '' }); },
@@ -86,13 +88,13 @@ export function TxForm({ portfolio, market, view, today, start, editing, lockTyp
     {type === 'transfer' ? <Select k="toAssetId" kit={kit} label={['إلى', 'To']} options={names(cashOf(portfolio, now).filter(a => a.id !== v.assetId && a.currency === asset?.currency))} /> : null}
     {['open', 'buy', 'sell'].includes(type) ? <Input k="quantity" kit={kit} label={quantityLabel} hint={type === 'sell' && asset && holding ? <>{t(['معاك', 'You hold'])} <Num>{f.quantity(asset, holding.quantity)}</Num> {f.unitName(asset)}</> : asset ? f.unitName(asset) : undefined} /> : null}
     {(type === 'value' || type === 'open') && asset && !isPound(asset) ? <Input k="price" kit={kit} label={priceName(asset)} hint={asset.category === 'cash' ? undefined : t(CURRENCY[asset.currency])} /> : null}
-    {type === 'open' && asset && !isPound(asset) ? <Input k="cost" kit={kit} label={['دفعت فيه كام؟ (اختياري)', 'What did you pay? (optional)']} hint={t(['الإجمالي بالجنيه', 'The total, in pounds'])} /> : null}
+    {type === 'open' && asset && !isPound(asset) ? <PurchaseFields {...{ kit, asset, day, f }} before={editing} /> : null}
     {type !== 'value' && type !== 'open' ? <Input k="amount" kit={kit} label={type === 'repay' ? ['اللي بيخصم من الأصل', 'Amount off the balance'] : type === 'borrow' ? ['المبلغ المتبقي عليك', 'Amount you owe'] : type === 'buy' || type === 'sell' ? ['المبلغ كله', 'Total amount'] : ['المبلغ', 'Amount']} hint={<>{money}{type === 'buy' ? t(['، من غير المصاريف', ', without fees']) : type === 'sell' ? t(['، قبل خصم المصاريف', ', before fees']) : ''}</>} /> : null}
     {accountField ? <Select k="accountId" kit={kit} full label={accountField[0]} options={[...names(accounts), ['', t(accountField[1])]]} /> : null}
     {USES_ACCOUNT.includes(type) && !fixed && !(editing && type === 'borrow') ? <Select k="currency" kit={kit} label={['العملة', 'Currency']} options={CURRENCIES.map(c => [c, t(CURRENCY[c])])} /> : null}
     {type !== 'value' && type !== 'open' && currency !== 'EGP' ? <Input k="rate" kit={kit} label={['سعر الصرف بالجنيه', 'Rate in pounds']} hint={t(['سعر يوم المعاملة.', 'The rate on the day.'])} /> : null}
     {['buy', 'sell', 'repay'].includes(type) ? <Input k="fee" kit={kit} label={type === 'repay' ? ['فوايد ومصاريف (اختياري)', 'Interest and fees (optional)'] : ['المصاريف (اختياري)', 'Fees (optional)']} hint={money} /> : null}
-    <Input k="date" kit={kit} kind="date" label={['التاريخ', 'Date']} />
+    <Input k="date" kit={kit} kind="date" label={type === 'open' ? ['اتضاف لمحفظتك يوم', 'Added to your records on'] : ['التاريخ', 'Date']} />
     <Input k="memo" kit={kit} kind="text" label={['ملاحظة (اختياري)', 'Note (optional)']} />
   </>;
 
@@ -122,6 +124,7 @@ function Preview({ p, now, f, type, asset }: { p: ReturnType<typeof prepareTx>; 
       {type === 'buy' && pos?.cost && pos.quantity.gt(0) && asset!.unit !== 'own' ? <Line t={t} k={['متوسط التكلفة بعدها بالجنيه', 'Average cost after, in pounds']}><Num>{f.price(pos.cost.div(pos.quantity).toDecimalPlaces(2))}</Num></Line> : null}
       {g ? <Line t={t} k={['مكسب أو خسارة البيع', 'Gain or loss on the sale']}><Gain g={g} f={f} /></Line> : null}
       {type === 'sell' && pos ? <Line t={t} k={['هيتبقى معاك', 'You will still hold']}><Num>{f.quantity(asset!, pos.quantity)}</Num> {f.unitName(asset!)}</Line> : null}
+      {type === 'open' && held?.gain ? <Line t={t} k={['المكسب أو الخسارة', 'Gain or loss']}><Gain g={held.gain} of={held.position.cost} f={f} /></Line> : null}{type === 'open' && asset?.unit === 'gram' ? <PurchaseLines x={x} f={f} /> : null}
       {type === 'value' && held?.value ? <Line t={t} k={['قيمة الأصل بعدها', 'Asset value after']}><Num>{f.whole(held.value)}</Num></Line> : null}
       {account ? <Line t={t} k={[`رصيد ${account.name} بعدها`, `${account.name} after`]}><Num>{f.own(after.ledger.positions.get(account.id)!.quantity)}</Num></Line> : null}
       {debt ? <Line t={t} k={['المتبقي عليك', 'Still owed']}><Num>{f.own(after.ledger.debts.get(debt.id)!.balance)}</Num></Line> : null}</dl>

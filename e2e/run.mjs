@@ -22,6 +22,7 @@ for (let i = 0; i < 60; i++) { if (await fetch(site).then(r => r.ok, () => false
 // Prices are placed by hand, so the expected totals are exact and no provider is called.
 const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), price = (s, p, src) => owner.query('insert into app.market_prices (symbol, price, source, observed_at) values ($1,$2,$3,now())', [s, p, src]);
 await price('USD', '50', 'ExchangeRate-API'); await price('EUR', '55', 'ExchangeRate-API'); await price('gold', '6000', 'MetalCharts');
+for (const [symbol, p] of [['gold', '5000'], ['USD', '48']]) await owner.query("insert into app.day_prices (on_date, symbol, price, source) values ('2025-11-11', $1, $2, 'currency-api')", [symbol, p]);
 
 const browser = await chromium.launch(), problems = [];
 let failed = false;

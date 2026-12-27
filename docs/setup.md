@@ -47,6 +47,7 @@ missing, the snapshot lists what was left out, and that day is not used in compa
 | Currencies | ExchangeRate-API, open access | Daily. Requires the link shown in the app. |
 | Gold | MetalCharts | World price turned into pounds per gram. Requires the link shown in the app. |
 | Silver | MetalCharts | Only with a free key. Otherwise people enter it. |
+| Past days | [currency-api](https://github.com/fawazahmed0/exchange-api), CC0 | Looked up when someone enters a purchase date, from 7 March 2024 on, and kept in `app.day_prices`. A day without a price stays empty. |
 | Shares and funds | Entered by hand | No free source with the right to show Egyptian prices was found. |
 
 ## Known limits of the free plans

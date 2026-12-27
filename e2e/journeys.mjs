@@ -13,10 +13,22 @@ export default async function journeys({ a, b, join, has, shot, day, owner, env,
   await step('cash, gold and dollars add up', async () => {
     await page.goto('/assets/new/cash'); await save(); await page.locator('.err').first().waitFor();
     await add('cash', [], { quantity: '١٠٠٬٠٠٠', name: 'التوفير' }); await worth('100,000');
-    await page.goto('/assets/new/gold'); await pick('مشغولات'); await page.locator('#f-quantity').fill('10'); await page.getByText('152,500').first().waitFor(); await shot(page, 'gold-form');
-    gold = await add('gold', ['مشغولات'], { quantity: '10', cost: '40000' }, true); await has(page, '52,500', '12,500', 'MetalCharts', 'المصنعية'); await worth('152,500');
-    await add('cash', ['دولار'], { quantity: '1000', name: 'دولارات' }); await worth('202,500');
-    await add('real_estate', [], { name: 'شقة المعادي', price: '2000000', own: '50' }, true); await worth('1,202,500');
+    await page.goto('/assets/new/gold'); await pick('مشغولات'); await fill({ quantity: '10', cost: '40000', acquiredOn: '2020-01-01' }); await page.getByText('152,500').first().waitFor(); await shot(page, 'gold-form');
+    gold = await add('gold', ['مشغولات'], { quantity: '10', cost: '40000', acquiredOn: '2020-01-01' }); await has(page, '52,500', '12,500', 'MetalCharts', 'المصنعية'); await worth('152,500');
+    await add('cash', ['دولار'], { quantity: '1000', name: 'دولارات', cost: '48000' }); await worth('202,500');
+    await add('real_estate', [], { name: 'شقة المعادي', price: '2000000', own: '50', cost: '900000' }, true); await worth('1,202,500');
+  });
+  await step('gold bought on a past day is split into metal and making charge', async () => {
+    await page.goto('/assets/new/gold'); await pick('عيار 18'); await pick('جنيهات وعملات'); await fill({ quantity: '2' }); await save(); await page.locator('#e-cost').waitFor(); assert.match(page.url(), /new\/gold/);
+    await fill({ cost: '11800', acquiredOn: '2025-11-11' }); await page.waitForFunction(() => document.querySelector('#f-dayPrice').value === '3750' && document.querySelector('#f-making').value === '4300'); await shot(page, 'gold-bought');
+    await fill({ making: '1000' }); assert.equal(await page.inputValue('#f-dayPrice'), '5400'); await fill({ making: '' }); await pick('عيار 21');
+    await fill({ cost: '8000' }); await page.getByText('اللي دفعته أقل من سعر المعدن').waitFor(); await shot(page, 'gold-short'); await fill({ cost: '9800' });
+    await save(); await page.waitForURL(/\/assets\/[0-9a-f-]{36}$/); await has(page, '4,375', '8,750', '1,050', '9,800', '10,500', 'تقدير', 'currency-api'); await shot(page, 'gold-split');
+    await page.getByRole('link', { name: 'عدّل بيانات الشرا' }).click(); await page.waitForURL('**/edit'); await fill({ making: '700' }); await shot(page, 'gold-edit'); await save(); await page.waitForURL(/transactions\/[0-9a-f-]{36}$/); await has(page, '700'); const tx = page.url();
+    await page.getByRole('link', { name: /ذهب عيار 21/ }).click(); await page.waitForURL(/assets\//); await has(page, '4,550', '9,100', '700');
+    // An asset saved before the price was required asks for it.
+    await owner.query('update app.transactions set cost = null, making = null where id = $1', [tx.split('/').pop()]); await page.reload(); await page.getByRole('link', { name: 'اكتب سعر الشرا' }).waitFor(); await shot(page, 'gold-missing');
+    await page.goto(tx); await page.getByRole('button', { name: 'احذف' }).click(); await page.getByRole('button', { name: 'أكّد الحذف' }).click(); await page.getByRole('button', { name: 'رجّع المعاملة' }).waitFor(); await worth('1,202,500');
   });
   await step('buying, selling, borrowing, repaying and moving money', async () => {
     await page.goto('/transactions'); first = await page.locator('main a[href^="/transactions/"]', { hasText: 'التوفير' }).first().getAttribute('href');
