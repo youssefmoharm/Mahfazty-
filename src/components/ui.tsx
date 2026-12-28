@@ -61,7 +61,11 @@ const SAVED: Record<string, Partial<Record<Tx['type'], Pair>>> = {
   certificate: { open: ['شهادة عندك', 'Certificate you had'], buy: ['ربط شهادة', 'Certificate opened'], sell: ['صرف شهادة', 'Certificate cashed in'], interest: ['عائد شهادة', 'Certificate interest'] },
   circle: { open: ['أقساط جمعية مدفوعة', 'Circle payments so far'], buy: ['قسط جمعية', 'Circle payment'], sell: ['قبض جمعية', 'Circle turn received'] },
 };
-export const typeName = (x: Tx, p: Portfolio): Pair => SAVED[p.assets.find(a => a.id === x.assetId && a.category === 'savings')?.form ?? '']?.[x.type] ?? TYPE[x.type];
+const PROPERTY: Partial<Record<Tx['type'], Pair>> = { dividend: ['إيجار', 'Rent'], fee: ['مصاريف عقار', 'Property expense'] };
+export function typeName(x: Tx, p: Portfolio): Pair {
+  const a = p.assets.find(y => y.id === x.assetId);
+  return (a?.category === 'savings' ? SAVED[a.form ?? '']?.[x.type] : a?.category === 'real_estate' ? PROPERTY[x.type] : undefined) ?? TYPE[x.type];
+}
 export const txTitle = (x: Tx, p: Portfolio, f: Fmt) => `${f.t(typeName(x, p))}: ${x.liabilityId ? p.liabilities.find(l => l.id === x.liabilityId)?.name : nameOf(p, x.assetId)}`;
 export function txAmount(x: Tx, p: Portfolio, f: Fmt): string {
   const a = p.assets.find(y => y.id === x.assetId), money = (v: string) => `${f.own(v)} ${f.t(CURRENCY[x.currency])}`;

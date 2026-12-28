@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { PROMPT, READY, TOPICS, answer, named, readPlan, type Ask, type Context } from '@/lib/assistant';
+import { READY, TOPICS, answer, named, readAsks, type Ask, type Context } from '@/lib/assistant';
 import { formatter } from '@/lib/format';
 import { calculate } from '@/lib/ledger';
 import { DEFAULTS } from '@/lib/zakat';
@@ -10,15 +10,10 @@ const LIST = [open('bank', '100000'), open('gold', '10', { cost: '40000' }), ope
 const context = (hide = false, list = LIST, lang: 'ar' | 'en' = 'en'): Context => { const p = book(...list); p.assets = p.assets.map(a => (a.id === 'flat' ? { ...a, name: 'شقة المعادي' } : a)); return { portfolio: p, totals: calculate(p, MARKET), market: MARKET, snapshots: [], plans: { certificates: [], circles: [] }, goals: [], rules: DEFAULTS, alerts: [], today: TODAY, lang, f: formatter({ lang, base: 'EGP', rate: '1', hide }) }; };
 const say = (a: Ask, c = context()) => answer(a, c);
 
-describe('the model’s reply', () => {
-  test('is read even with thinking or text around it', () => { expect(readPlan('<think>{x}</think>Sure: ```json\n{"asks":[{"topic":"holdings","kind":"gold"}],"say":null}\n```')).toEqual({ asks: [{ topic: 'holdings', kind: 'gold' }], say: null }); });
-  test('is refused or trimmed when it strays from the list', () => {
-    for (const x of ['', 'no', '[]', '{"asks":1}', '{"a":']) expect(readPlan(x)).toBeNull();
-    expect(readPlan('{"asks":[{"topic":"delete_all"},{"topic":"profit","kind":"car","order":"up","percent":"9","extra":1},null]}')!.asks).toEqual([{ topic: 'profit' }]);
-    expect(readPlan(JSON.stringify({ asks: Array(9).fill({ topic: 'debts' }) }))!.asks).toHaveLength(3); expect(readPlan('{"asks":[{"topic":"what_if","percent":-500}]}')!.asks).toEqual([{ topic: 'what_if' }]);
-  });
-  test('never shows a figure of its own', () => { expect(readPlan('{"asks":[],"say":"Gold will reach 9000"}')!.say).toBeNull(); expect(readPlan('{"asks":[],"say":"هيوصل ٩٠٠٠"}')!.say).toBeNull(); expect(readPlan('{"asks":[],"say":"أجرة شغل الدهب"}')!.say).toBe('أجرة شغل الدهب'); });
-  test('the instructions name every topic and hold nothing about anyone', () => { for (const t of TOPICS) expect(PROMPT).toContain(`- ${t}:`); });
+test('what the model asks for is trimmed to the list', () => {
+  for (const x of [null, 'x', {}, [null, 1], [{ topic: 'delete_all' }]]) expect(readAsks(x)).toEqual([]);
+  expect(readAsks([{ topic: 'profit', kind: 'car', order: 'up', percent: '9', extra: 1 }])).toEqual([{ topic: 'profit' }]); expect(readAsks(Array(9).fill({ topic: 'debts' }))).toHaveLength(4); expect(readAsks([{ topic: 'what_if', percent: -500 }])).toEqual([{ topic: 'what_if' }]);
+  expect(readAsks([{ topic: 'change', asset: 'الشقة' }, { topic: 'change', period: 'month' }])).toEqual([{ topic: 'profit', asset: 'الشقة' }, { topic: 'change', period: 'month' }]);
 });
 describe('answers come from the records', () => {
   test('net worth, holdings and debts', () => { expect(say({ topic: 'net_worth' }).big).toBe('1,132,500 EGP'); expect(say({ topic: 'holdings', kind: 'gold' }).big).toBe('52,500 EGP'); expect(say({ topic: 'debts' })).toMatchObject({ big: '20,000 EGP', rows: [['loan', '20,000']] }); });

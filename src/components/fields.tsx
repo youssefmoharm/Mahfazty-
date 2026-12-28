@@ -10,11 +10,11 @@ const described = (k: string, kit: FieldKit, hint?: ReactNode) => [kit.errors[k]
 function Box({ k, label, kit, hint, full, children }: { k: string; label: Pair; kit: FieldKit; children: ReactNode } & Extra) {
   return <div className={`f${full ? ' full' : ''}`}><label htmlFor={`f-${k}`}>{kit.t(label)}</label>{children}{hint ? <span className="s" id={`h-${k}`}>{hint}</span> : null}{kit.errors[k] ? <span className="err" id={`e-${k}`}>{kit.errors[k]}</span> : null}</div>;
 }
-export function Input({ k, label, kit, kind = 'decimal', hint, full }: { k: string; label: Pair; kit: FieldKit; kind?: 'decimal' | 'text' | 'date' } & Extra) {
+export function Input({ k, label, kit, kind = 'decimal', hint, full }: { k: string; label: Pair; kit: FieldKit; /** `day` may be in the future; `date` may not. */ kind?: 'decimal' | 'text' | 'date' | 'day' } & Extra) {
   return (
     <Box {...{ k, label, kit, hint, full }}>
-      <input id={`f-${k}`} name={k} type={kind === 'date' ? 'date' : 'text'} max={kind === 'date' ? kit.today : undefined} inputMode={kind === 'decimal' ? 'decimal' : undefined} autoComplete="off"
-        maxLength={kind === 'date' ? undefined : kind === 'decimal' ? 22 : k === 'memo' ? 200 : 60} value={kit.v[k] ?? ''} onChange={e => kit.set(k, e.target.value)} aria-invalid={kit.errors[k] ? true : undefined} aria-describedby={described(k, kit, hint)} />
+      <input id={`f-${k}`} name={k} type={kind === 'date' || kind === 'day' ? 'date' : 'text'} max={kind === 'date' ? kit.today : undefined} inputMode={kind === 'decimal' ? 'decimal' : undefined} autoComplete="off"
+        maxLength={kind === 'date' || kind === 'day' ? undefined : kind === 'decimal' ? 22 : k === 'memo' ? 200 : 60} value={kit.v[k] ?? ''} onChange={e => kit.set(k, e.target.value)} aria-invalid={kit.errors[k] ? true : undefined} aria-describedby={described(k, kit, hint)} />
     </Box>
   );
 }

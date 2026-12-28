@@ -17,9 +17,29 @@ const owner = new pg.Client({ connectionString: at('owner') }); await owner.conn
 const auth = await startAuth(AUTH);
 // Stands in for the private storage that keeps the encrypted copies.
 const copies = new Map(), BLOB = 54333, blob = createServer(async (q, r) => { const path = new URL(q.url, 'http://x').searchParams.get('pathname'), parts = []; for await (const c of q) parts.push(c); if (q.method === 'PUT') copies.set(path, Buffer.concat(parts)); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ url: `http://localhost/${path}`, downloadUrl: '', pathname: path, contentType: '', contentDisposition: '', etag: '' })); }).listen(BLOB);
-// Stands in for the model. It records what it was sent, so the journeys can check that no figures leave the app.
-const asked = [], AI = 54334, ai = createServer(async (q, r) => { const parts = []; for await (const c of q) parts.push(c); const body = JSON.parse(Buffer.concat(parts)), question = body.messages.at(-1).content; asked.push(JSON.stringify(body)); r.setHeader('content-type', 'application/json'); if (/عطل/.test(question)) { r.statusCode = 500; return r.end('{}'); } r.end(JSON.stringify({ choices: [{ message: { content: /دهب/.test(question) ? '{"asks":[{"topic":"holdings","kind":"gold"},{"topic":"debts"}],"say":null}' : '{"asks":[],"say":null}' } }] })); }).listen(AI);
-const env = { ...process.env, CLOUDFLARE_API_URL: `http://localhost:${AI}`, CLOUDFLARE_ACCOUNT_ID: 'test', CLOUDFLARE_AI_TOKEN: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com' };
+// Stands in for the model: streams words and tool calls the way the provider does, and records what it was sent.
+const asked = [], AI = 54334, line = delta => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`, call = (name, args) => line({ tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: JSON.stringify(args) } }] });
+const ai = createServer(async (q, r) => {
+  const parts = []; for await (const c of q) parts.push(c);
+  // Speech comes back as text, and one sentence comes back as an entry.
+  if (q.url.endsWith('/audio/transcriptions')) { asked.push({ sound: Buffer.concat(parts).length }); r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ text: 'سحبت 700 جنيه من التوفير', language: 'arabic', segments: [{ no_speech_prob: 0 }] })); }
+  if (JSON.parse(Buffer.concat(parts)).stream !== true) { asked.push(JSON.parse(Buffer.concat(parts))); r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ choices: [{ message: { tool_calls: [{ function: { name: 'entry', arguments: JSON.stringify({ action: 'buy', kind: 'gold', quantity: 7, karat: 18, amount: '33000' }) } }] } }] })); }
+  const body = JSON.parse(Buffer.concat(parts)), last = body.messages.at(-1), question = body.messages.findLast(m => m.role === 'user').content, system = body.messages[0].content; asked.push(body);
+  if (/خلص الحد/.test(question) || (/التاني/.test(question) && body.model.includes('120b'))) { r.statusCode = 429; return r.end('{}'); }
+  if (/عطل/.test(question)) { r.statusCode = 500; return r.end('{}'); }
+  r.setHeader('content-type', 'text/event-stream'); const say = async (...texts) => { for (const t of texts) { r.write(line({ content: t })); await new Promise(f => setTimeout(f, 30)); } r.end('data: [DONE]\n\n'); };
+  if (last.role === 'system') return say('قيمة دهبك 78,750 ج.م. ', 'وهيوصل 9,876,543 جنيه قريب.');
+  if (last.role === 'tool') {
+    if (/"saved"/.test(last.content)) return say('تمام، ', 'هفتكر ده.');
+    if (/"history"/.test(last.content)) return say('قلت قبل كده: ', JSON.parse(last.content).history.find(m => m.role === 'user')?.content ?? 'مش لاقي');
+    return say('قيمة دهبك ', `**${JSON.parse(last.content)[0].value}**.`, ' وهيوصل 9,876,543 جنيه قريب.', '\n- دي من سجلاتك');
+  }
+  if (/دهب/.test(question)) return r.end(call('look_up', { asks: [{ topic: 'holdings', kind: 'gold' }, { topic: 'debts' }] }) + 'data: [DONE]\n\n');
+  if (/افتكر/.test(question)) return r.end(call('remember', { note: 'بجمّع لمقدم شقة' }) + 'data: [DONE]\n\n');
+  if (/اتكلمنا/.test(question)) return r.end(call('search_past', { words: 'مقدم شقة' }) + 'data: [DONE]\n\n');
+  return say(/شقة/.test(system.split('Remembered')[1] ?? '') ? 'فاكر إنك بتجمّع لشقة.' : 'أهلًا بيك. ', ' نتكلم في إيه؟');
+}).listen(AI);
+const env = { ...process.env, NODE_OPTIONS: `--import ${new URL('./offline.mjs', import.meta.url)}`, GROQ_API_URL: `http://localhost:${AI}`, GROQ_API_KEY: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com' };
 const app = spawn('node_modules/.bin/next', ['start', '-p', String(APP)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; app.stdout.on('data', d => (log += d)); app.stderr.on('data', d => (log += d));
 for (let i = 0; i < 60; i++) { if (await fetch(site).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
@@ -29,7 +49,7 @@ const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { 
 await price('USD', '50', 'ExchangeRate-API'); await price('EUR', '55', 'ExchangeRate-API'); await price('gold', '6000', 'MetalCharts');
 for (const [symbol, p] of [['gold', '5000'], ['USD', '48']]) await owner.query("insert into app.day_prices (on_date, symbol, price, source) values ('2025-11-11', $1, $2, 'currency-api')", [symbol, p]);
 
-const browser = await chromium.launch(), problems = [];
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }), problems = [];
 let failed = false;
 const step = async (name, f) => { const t = Date.now(); await f(); console.log(`ok   ${name} (${Date.now() - t} ms)`); };
 async function person(options = {}) {

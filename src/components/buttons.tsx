@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { Fragment, useRef, useState, useTransition } from 'react';
+import { undoImport } from '@/app/actions/import';
 import { clearAsset, clearAssets, followMarket, renameAsset, setDeleted } from '@/app/actions/records';
 import type { Result } from '@/server/change';
 import { tr, type Lang } from '@/lib/i18n';
@@ -50,6 +51,13 @@ export function ClearAssets({ lang, assets, transactions, days, debts, small }: 
     <dl>{list.map(([k, n]) => <Fragment key={k}><dt>{k}</dt><dd className="n">{n}</dd></Fragment>)}</dl>
     {debts ? <label className="agree"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /><span>{t([`امسح الالتزامات كمان (${debts}). لو سبتها، المتبقي عليك هيفضل زي ما هو.`, `Clear my liabilities too (${debts}). If you leave them, what you owe stays the same.`])}</span></label> : null}
     <p className="s">{t(['حسابك وإعداداتك مش هيتغيروا.', 'Your account and settings stay.'])}</p><Copy lang={lang} />
+  </Ask>;
+}
+export function UndoImport({ lang, id, assets, later }: { lang: Lang; id: string; assets: number; later: number }) {
+  const t = tr(lang);
+  return <Ask lang={lang} small open={t(['الغي الاستيراد', 'Undo'])} title={t(['تلغي الاستيراد ده؟', 'Undo this import?'])} go={t(['أيوه، امسح اللي جه منه', 'Yes, delete what it added'])} done="/import" action={() => undoImport(id)}>
+    <p>{t([`الأصول اللي جت منه ولسه موجودة هتتمسح نهائي (${assets}). باقي أصولك مش هتتغير.`, `The assets it added that are still here are deleted for good (${assets}). Your other assets don’t change.`])}</p>
+    {later ? <p>{t([`فيه معاملات اتسجلت على الأصول دي بعد الاستيراد (${later})، وهتتمسح معاها.`, `Transactions recorded on these assets since then (${later}) are deleted with them.`])}</p> : null}<Copy lang={lang} />
   </Ask>;
 }
 export function ClearAsset({ lang, id, name, transactions, linked }: { lang: Lang; id: string; name: string; transactions: number; linked: number }) {

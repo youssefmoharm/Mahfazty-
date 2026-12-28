@@ -7,36 +7,11 @@ import { EVERY, PAYS, addMonths, circleState, openCircle, payCircle, receiveCirc
 import { CURRENCIES, type Asset, type Portfolio, type Tx } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
 import { LIMIT, change, clean, refuse, type Result } from '@/server/change';
+import { isDay, reader, reload } from '@/server/form';
 import { pricesOf } from '@/server/day-prices';
 import type { Query } from '@/server/db';
 import { addAsset, addTx, loadPlans } from '@/server/records';
 
-const reload = (lang: Lang) => refuse(lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
-const isDay = (d: string | undefined): d is string => !!d && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d) && d >= '1950-01-01';
-
-function reader(v: Values, lang: Lang) {
-  const errors: Errors = {}, t = tr(lang);
-  return {
-    errors, t,
-    number(k: string, max: number, places = 2) {
-      const x = readNumber(v[k]), n = x ? new D(x).toDecimalPlaces(places) : null;
-      if (!n?.gt(0) || n.gt(max)) { errors[k] = t(n?.gt(max) ? ['الرقم كبير زيادة عن اللازم.', 'That number is too large.'] : ['اكتب رقم أكبر من صفر.', 'Enter a number above zero.']); return null; }
-      return n.toFixed();
-    },
-    whole(k: string, min: number, max: number) {
-      const x = readNumber(v[k] || '0'), n = Number(x ?? NaN);
-      if (Number.isInteger(n) && n >= min && n <= max) return n;
-      errors[k] = t([`اكتب رقم من ${min} لـ ${max}.`, `Enter a number from ${min} to ${max}.`]); return min;
-    },
-    day(k: string, past = true) {
-      const d = v[k];
-      if (!isDay(d)) { errors[k] = t(['اختار تاريخ.', 'Choose a date.']); return today(); }
-      if (past && d > today()) errors[k] = t(['التاريخ لسه ماجاش.', 'That date is in the future.']);
-      return d;
-    },
-    name(k = 'name') { const n = (v[k] ?? '').trim().slice(0, 60); if (!n) errors[k] = t(['اكتب اسم.', 'Enter a name.']); return n; },
-  };
-}
 const asset = (id: string, name: string, form: 'certificate' | 'circle', currency: Asset['currency'], acquiredOn: string | null): Asset => ({ id, category: 'savings', name, unit: 'money', currency, fineness: null, form, kind: null, location: null, acquiredOn, priceMode: 'manual' });
 /** Refuses anything that would take an account, a holding or a debt below zero on any day. */
 function broken(p: Portfolio, lang: Lang): Result | null {
