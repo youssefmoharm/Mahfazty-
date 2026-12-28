@@ -5,6 +5,7 @@ import { tr } from '@/lib/i18n';
 import { requirePerson } from '@/server/auth';
 import { change, clean, refuse, type Result } from '@/server/change';
 import { asGuest } from '@/server/db';
+import * as shares from '@/server/store/shares';
 
 export async function saveShare(raw: unknown, id: string, picked: unknown): Promise<Result> {
   const v = clean(raw), list = Array.isArray(picked) ? picked.filter(isId) : [], me = await requirePerson();
@@ -17,19 +18,19 @@ export async function saveShare(raw: unknown, id: string, picked: unknown): Prom
     if (!assets.length) errors.form = t(['اختار أصل واحد على الأقل.', 'Choose at least one asset.']);
     else if (v.agree !== 'yes') errors.form = t(['لازم توافق على المشاركة الأول.', 'You need to agree before sharing.']);
     if (Object.keys(errors).length) return { ok: false, errors };
-    if ((await q('select 1 from app.shares where email = $1', [email])).rowCount) return { ok: false, errors: { email: t(['أنت مشارك مع الإيميل ده فعلًا. وقّف المشاركة الأول لو عايز تغيّرها.', 'You already share with this email. Stop that first to change it.']) } };
-    if (Number((await q('select count(*) as n from app.shares')).rows[0]!.n) >= 10) return refuse(lang, 'وصلت لـ10 أشخاص، وده الحد الأقصى.', 'You already share with 10 people, which is the limit.');
-    await q('insert into app.shares (id, user_id, owner_name, email, assets, agreed_text) values ($1, $2, $3, $4, $5, $6)', [id, userId, owner, email, assets, t(SHARE_CONSENT)]);
+    if (await shares.sharesWith(q, email)) return { ok: false, errors: { email: t(['أنت مشارك مع الإيميل ده فعلًا. وقّف المشاركة الأول لو عايز تغيّرها.', 'You already share with this email. Stop that first to change it.']) } };
+    if ((await shares.countShares(q)) >= 10) return refuse(lang, 'وصلت لـ10 أشخاص، وده الحد الأقصى.', 'You already share with 10 people, which is the limit.');
+    await shares.addShare(q, userId, { id, owner, email, assets, consent: t(SHARE_CONSENT) });
     return { ok: true, id };
   });
 }
 export async function stopShare(id: string): Promise<Result> {
-  return change(async ({ q, lang }) => (isId(id) && (await q('delete from app.shares where id = $1', [id])).rowCount ? { ok: true, id } : refuse(lang, 'المشاركة دي وقفت فعلًا.', 'That share has already ended.')));
+  return change(async ({ q, lang }) => (isId(id) && (await shares.removeShare(q, id)) ? { ok: true, id } : refuse(lang, 'المشاركة دي وقفت فعلًا.', 'That share has already ended.')));
 }
-async function answer(id: string, what: 'accept_share' | 'leave_share'): Promise<Result> {
+async function answer(id: string, what: typeof shares.acceptShare): Promise<Result> {
   const me = await requirePerson(), lang = me.profile.lang;
-  const done = isId(id) && (await asGuest(me, q => q<{ ok: boolean }>(`select app.${what}($1) as ok`, [id]))).rows[0]!.ok;
+  const done = isId(id) && (await asGuest(me, q => what(q, id)));
   return done ? { ok: true, id } : refuse(lang, 'الدعوة دي مابقتش موجودة.', 'That invitation is no longer there.');
 }
-export const acceptShare = async (id: string) => answer(id, 'accept_share');
-export const leaveShare = async (id: string) => answer(id, 'leave_share');
+export const acceptShare = async (id: string) => answer(id, shares.acceptShare);
+export const leaveShare = async (id: string) => answer(id, shares.leaveShare);

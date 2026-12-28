@@ -3,16 +3,17 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Num } from '@/components/ui';
 import { dateText, shiftDay, today, tr } from '@/lib/i18n';
-import { usageOf, weekOf, type Use } from '@/lib/usage';
+import { usageOf, weekOf } from '@/lib/usage';
 import { requireOwner } from '@/server/feedback';
 import { asJob } from '@/server/db';
+import { loadUses } from '@/server/store/usage';
 
 export const metadata: Metadata = { title: 'استخدام التطبيق' };
 /** For the people who run Mahfazty. Everyone else is told the page does not exist. */
 export default async function Insights({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const me = await requireOwner(); if (!me) notFound();
   const { lang } = me.profile, t = tr(lang), now = weekOf(today()), last = (await searchParams).week === 'last', week = last ? shiftDay(now, -7) : now;
-  const uses = await asJob(async q => (await q("select on_date, feature, opens, devices from app.usage where on_date >= $1::date - 7", [shiftDay(now, -7)])).rows.map((r): Use => ({ date: r.on_date, feature: r.feature, opens: r.opens, devices: r.devices }))), rows = usageOf(uses, week), used = rows.filter(r => r.opens), idle = rows.filter(r => !r.opens), top = Math.max(1, ...used.map(r => r.devices));
+  const uses = await asJob(q => loadUses(q, shiftDay(now, -7))), rows = usageOf(uses, week), used = rows.filter(r => r.opens), idle = rows.filter(r => !r.opens), top = Math.max(1, ...used.map(r => r.devices));
   return <><Link className="back" href="/settings">{t(['الإعدادات', 'Settings'])}</Link><div className="hero"><div><h1>{t(['استخدام التطبيق', 'App usage'])}</h1><p className="s">{t(['أنهي صفحات الناس بتفتحها. أعداد بس، من غير أسماء ولا مبالغ.', 'Which pages people open. Counts only, without names or amounts.'])}</p></div>
       <nav className="pills" aria-label={t(['الأسبوع', 'Week'])}><Link className="pill" href="/insights" aria-current={!last}>{t(['الأسبوع ده', 'This week'])}</Link><Link className="pill" href="/insights?week=last" aria-current={last}>{t(['الأسبوع اللي فات', 'Last week'])}</Link></nav></div>
     <section className="card mb"><div className="ghead mb"><h2>{t(['المستخدم', 'Used'])}</h2><span className="s">{dateText(week, lang)} – {dateText(shiftDay(week, 6), lang)}</span></div>

@@ -7,9 +7,10 @@ The first release has sign-in, onboarding, assets, liabilities, transactions wit
 record of it. It shows where you stand. It does not connect to banks or brokers, and it does not give investment advice.
 
 - `src/lib`: the calculations and wording, with no database or framework in them
-- `src/server`: database access, sign-in and prices
+- `src/server`: sign-in, prices, the assistant and other services, with the database queries in `src/server/store`
 - `src/app`: the screens and actions
 - `db/migrations`: the tables and the rules that keep each person's records apart
 - `brand`, `prototype`: the visual identity and the clickable prototype the screens follow
 
 How to run, test and host it: [docs/setup.md](docs/setup.md).
+How the code is divided, and where a change belongs: [docs/architecture.md](docs/architecture.md).

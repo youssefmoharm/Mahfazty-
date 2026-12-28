@@ -5,17 +5,12 @@ import { CATEGORIES } from '@/lib/types';
 import { openBook } from './book';
 import { asPerson } from './db';
 import { openPdf } from './pdf';
-
-export interface Legacy { people: string; notes: string; /** Where the papers of each asset or debt are, by its id. */ papers: Record<string, string>; updatedAt: string | null }
-export const loadLegacy = (userId: string) => asPerson(userId, async q => {
-  const r = (await q('select people, notes, papers, updated_at from app.legacy where user_id = $1', [userId])).rows[0];
-  return { people: r?.people ?? '', notes: r?.notes ?? '', papers: r?.papers ?? {}, updatedAt: r ? r.updated_at.toISOString() : null } as Legacy;
-});
+import { loadLegacy } from './store/legacy';
 
 const C = { text: '#1A1F23', soft: '#55564F', line: '#E9DFD2', sunken: '#F5EDE3', primary: '#0F4636', accent: '#D4AF6B' };
 /** What the person owns, what they owe and where the papers are, for someone they trust. Made when they ask for it, and not kept or sent. */
 export async function legacyPdf(lang: Lang, amounts: boolean): Promise<Buffer> {
-  const { person, totals, portfolio, today } = await openBook(), { people, notes, papers } = await loadLegacy(person.id), f = formatter({ lang, base: 'EGP', rate: '1', hide: false }), { t } = f, title = t(['ملف لأهلي', 'A file for my family']);
+  const { person, totals, portfolio, today } = await openBook(), { people, notes, papers } = await asPerson(person.id, q => loadLegacy(q, person.id)), f = formatter({ lang, base: 'EGP', rate: '1', hide: false }), { t } = f, title = t(['ملف لأهلي', 'A file for my family']);
   const { doc, H, M, inner, X, line, paragraph, logo, finish } = await openPdf(lang, title), rule = (y: number, color = C.line) => doc.moveTo(M, y).lineTo(M + inner, y).lineWidth(0.7).strokeColor(color).stroke();
   let y = 0; const room = (h: number) => { if (y + h > H - 62) { doc.addPage(); y = 58; } }, heading = (s: string) => { room(80); y += 10; line(s, 0, y + 14, inner, { size: 13, bold: true, color: C.primary }); y += 32; };
   /** Long text goes one line at a time, so it can run over to the next page. */

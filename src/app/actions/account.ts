@@ -8,6 +8,7 @@ import { auth, currentAccount, mayEnter, profileOf, requireAccount, requirePerso
 import { asPerson } from '@/server/db';
 import { endSessions } from '@/server/devices';
 import { locale, remember } from '@/server/locale';
+import { addProfile, removeProfile, saveLook, saveProfile } from '@/server/store/profiles';
 
 export interface FormState { error?: string; done?: string; email?: string }
 const text = (f: FormData, k: string, max = 200) => String(f.get(k) ?? '').slice(0, max);
@@ -96,7 +97,7 @@ export async function setLook(f: FormData) {
   const lang = text(f, 'lang'), theme = text(f, 'theme'), hide = { on: true, off: false }[text(f, 'hide')] ?? null, x = { lang: LANGS.includes(lang) ? lang : undefined, theme: THEMES.includes(theme) ? theme : undefined }, one = (k: string, ...of: string[]) => of.find(v => v === text(f, k));
   await remember({ ...x, comfort: one('comfort', 'on', 'off'), forms: one('forms', 'all', 'steps') });
   const account = await currentAccount();
-  if (account) await asPerson(account.id, q => q('update app.profiles set language = coalesce($1, language), theme = coalesce($2, theme), hide_amounts = coalesce($3, hide_amounts) where user_id = $4', [x.lang ?? null, x.theme ?? null, hide, account.id]));
+  if (account) await asPerson(account.id, q => saveLook(q, account.id, { ...x, hide }));
   revalidatePath('/', 'layout');
 }
 
@@ -105,14 +106,13 @@ export async function begin(_: FormState, f: FormData): Promise<FormState> {
   if (f.get('consent') !== 'yes') return { error: t(['محتاجين موافقتك عشان نقدر نحفظ بياناتك.', 'We need your agreement before we can store your records.']) };
   const base = CURRENCIES.find(c => c === f.get('base')) ?? 'EGP';
   // The wording stored is the wording shown on this screen.
-  await asPerson(account.id, q => q('insert into app.profiles (user_id, display_name, language, theme, base_currency, consent_text) values ($1, $2, $3, $4, $5, $6) on conflict do nothing',
-    [account.id, text(f, 'name', 60).trim(), lang, theme ?? 'dark', base, t(CONSENT)]));
+  await asPerson(account.id, q => addProfile(q, account.id, { name: text(f, 'name', 60).trim(), lang, theme: theme ?? 'dark', base, consent: t(CONSENT) }));
   redirect('/overview');
 }
 
 export async function saveSettings(_: FormState, f: FormData): Promise<FormState> {
   const { id } = await requirePerson(), { t } = await locale(), base = CURRENCIES.find(c => c === f.get('base')) ?? 'EGP';
-  await asPerson(id, q => q('update app.profiles set display_name = $1, base_currency = $2, hide_amounts = $3 where user_id = $4', [text(f, 'name', 60).trim(), base, f.get('hide') === 'on', id]));
+  await asPerson(id, q => saveProfile(q, id, { name: text(f, 'name', 60).trim(), base, hide: f.get('hide') === 'on' }));
   revalidatePath('/', 'layout');
   return { done: t(['اتحفظ.', 'Saved.']) };
 }
@@ -133,7 +133,7 @@ export async function deleteAccount(_: FormState, f: FormData): Promise<FormStat
   const person = await requirePerson(), { t } = await locale(), password = String(f.get('password') ?? '');
   const check = await auth().signIn.email({ email: person.email, password });
   if (check.error) return { error: await explain(check.error) };
-  await asPerson(person.id, q => q('delete from app.profiles where user_id = $1', [person.id]));
+  await asPerson(person.id, q => removeProfile(q, person.id));
   const { error } = await auth().deleteUser({ password });
   if (error) console.error('Records were deleted but the sign-in account was not:', error.code, error.status);
   await auth().signOut();

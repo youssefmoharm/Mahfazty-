@@ -6,12 +6,13 @@ import { CURRENCY, cairoDay, dateText, type Pair } from '@/lib/i18n';
 import { purchase } from '@/lib/ledger';
 import type { Tx } from '@/lib/types';
 import { asPerson } from '@/server/db';
+import { loadRevisions } from '@/server/store/portfolio';
 import { openBook } from '@/server/book';
 
 export default async function TransactionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, { person, portfolio: p, totals, f, view } = await openBook(), { t } = f, x = p.transactions.find(y => y.id === id);
   if (!x) notFound();
-  const { rows } = await asPerson(person.id, q => q<{ before: Record<string, unknown>; changed_at: Date }>('select before, changed_at from app.transaction_revisions where transaction_id = $1 order by version', [id]));
+  const rows = await asPerson(person.id, q => loadRevisions(q, id));
   const a = p.assets.find(y => y.id === x.assetId), g = totals.ledger.saleGains.get(x.id), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null), cur = t(CURRENCY[x.currency]);
   const split = a?.unit === 'gram' ? purchase(x) : null;
   // A revision holds what the record said before the change, so the change itself is the difference from the next one.

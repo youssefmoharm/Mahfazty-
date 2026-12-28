@@ -4,7 +4,8 @@ import { Accept, CopyLink, StopShare } from '@/components/sharing';
 import { cairoDay, dateText } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadShares, myInvitations } from '@/server/family';
+import { loadShares } from '@/server/store/shares';
+import { myInvitations } from '@/server/family';
 
 export const metadata: Metadata = { title: 'عرض العيلة' };
 const SITE = process.env.SITE_URL ?? 'https://mymahfazty.vercel.app';

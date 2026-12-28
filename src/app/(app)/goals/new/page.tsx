@@ -3,7 +3,7 @@ import { GoalForm } from '@/components/goal-form';
 import { D } from '@/lib/ledger';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadCheckup } from '@/server/records';
+import { loadCheckup } from '@/server/store/checkup';
 
 export default async function NewGoal({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const q = await searchParams, { person, totals, view, today, f } = await openBook(), { t } = f, text = (k: string) => (typeof q[k] === 'string' ? q[k] : '');

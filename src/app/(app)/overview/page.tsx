@@ -28,7 +28,9 @@ import { openBook } from '@/server/book';
 import { asJob, asPerson } from '@/server/db';
 import { locale } from '@/server/locale';
 import { openHistory } from '@/server/history';
-import { loadBefore, loadCheckup, loadGoals } from '@/server/records';
+import { loadBefore } from '@/server/store/market';
+import { loadCheckup } from '@/server/store/checkup';
+import { loadGoals } from '@/server/store/goals';
 import { openSchedule } from '@/server/schedule';
 import { weeksOf } from '@/server/week';
 

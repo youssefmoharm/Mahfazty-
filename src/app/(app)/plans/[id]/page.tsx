@@ -8,7 +8,7 @@ import { PAYER, STARTERS, planState, season } from '@/lib/plans';
 import { addMonths } from '@/lib/savings';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadPlanners } from '@/server/records';
+import { loadPlanners } from '@/server/store/planners';
 
 export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, { person, today, view, f } = await openBook(), { t } = f, p = (await asPerson(person.id, q => loadPlanners(q, person.id))).find(x => x.id === id); if (!p) notFound();

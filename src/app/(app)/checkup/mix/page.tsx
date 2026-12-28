@@ -6,7 +6,7 @@ import { mixLines, mixNow } from '@/lib/checkup';
 import { CATEGORY } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadCheckup } from '@/server/records';
+import { loadCheckup } from '@/server/store/checkup';
 
 export const metadata: Metadata = { title: 'التوزيع اللي عايزه' };
 export default async function MixPage() {

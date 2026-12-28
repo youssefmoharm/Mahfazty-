@@ -5,7 +5,10 @@ import { formatter, type View } from '@/lib/format';
 import { today } from '@/lib/i18n';
 import { requirePerson, type Profile } from './auth';
 import { asPerson } from './db';
-import { loadMarket, loadPlans, loadPortfolio, loadSnapshots } from './records';
+import { loadMarket } from './store/market';
+import { loadPortfolio } from './store/portfolio';
+import { loadPlans } from './store/savings';
+import { loadSnapshots } from './store/snapshots';
 
 /** Everything the screens need about the signed-in person, read and worked out once per request. */
 export const openBook = cache(async () => bookOf(await requirePerson()));

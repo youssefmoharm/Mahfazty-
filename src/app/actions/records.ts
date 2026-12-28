@@ -1,15 +1,14 @@
 'use server';
 import { calculate } from '@/lib/ledger';
-import { isId, prepareAsset, prepareTx, problemText, type Prepared } from '@/lib/entry';
+import { isId, prepareTx, problemText, type Prepared } from '@/lib/entry';
 import { today } from '@/lib/i18n';
 import type { DayPrices } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
-import { LIMIT, change, clean, refuse, type Result } from '@/server/change';
+import { LIMIT, change, clean, full, refuse, type Result } from '@/server/change';
 import { pricesOf } from '@/server/day-prices';
-import { addTx } from '@/server/records';
+import { reload } from '@/server/form';
+import * as portfolios from '@/server/store/portfolio';
 import { writeAsset, writeTx } from '@/server/entries';
-
-const failed = (p: Prepared): Result => ({ ok: false, errors: Object.keys(p.errors).length ? p.errors : { form: '—' } });
 
 /** Prices on a purchase date, for the form to fill in. */
 export async function pricesOn(date: unknown): Promise<DayPrices | null> {
@@ -21,7 +20,7 @@ export async function saveAsset(values: unknown, assetId: unknown, txId: unknown
   // Looked up again here and before the records are locked: the browser's word for a price is only taken as the person's own.
   const v = clean(values), day = v.acquiredOn ? await pricesOn(v.acquiredOn) : null;
   return change(async c => {
-    if (!isId(assetId) || !isId(txId)) return refuse(c.lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
+    if (!isId(assetId) || !isId(txId)) return reload(c.lang);
     return writeAsset(c, v, { asset: assetId, tx: txId }, day);
   });
 }
@@ -29,7 +28,7 @@ export async function saveAsset(values: unknown, assetId: unknown, txId: unknown
 export async function saveTx(values: unknown, txId: unknown, liabilityId: unknown, edits: number | null): Promise<Result> {
   const v = clean(values), day = edits !== null && v.acquiredOn ? await pricesOn(v.acquiredOn) : null;
   return change(async c => {
-    if (!isId(txId) || !isId(liabilityId)) return refuse(c.lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
+    if (!isId(txId) || !isId(liabilityId)) return reload(c.lang);
     const old = edits === null ? undefined : c.portfolio.transactions.find(x => x.id === txId);
     if (edits !== null && (!old || old.deletedAt || old.edits !== edits)) return refuse(c.lang, 'المعاملة دي اتغيرت من مكان تاني. افتحها من جديد عشان تشوف آخر نسخة.', 'This transaction was changed somewhere else. Reopen it to see the latest version.');
     return writeTx(c, v, { tx: txId, liability: liabilityId }, day, old);
@@ -45,7 +44,7 @@ export async function setDeleted(txId: unknown, deleted: boolean): Promise<Resul
     const next = { ...portfolio, transactions: portfolio.transactions.map(y => (y.id === x.id ? { ...y, deletedAt: deleted ? new Date().toISOString() : null } : y)) };
     const problem = calculate(next, market).ledger.problems[0];
     if (problem) return { ok: false, errors: { form: problemText(problem, next, lang) } };
-    await q('update app.transactions set deleted_at = case when $1 then now() end where id = $2 and user_id = $3', [deleted, x.id, userId]);
+    await portfolios.markDeleted(q, userId, x.id, deleted);
     return { ok: true, id: x.id };
   });
 }
@@ -56,7 +55,7 @@ export async function followMarket(assetId: unknown): Promise<Result> {
     const a = isId(assetId) ? portfolio.assets.find(y => y.id === assetId) : undefined;
     const symbol = a?.category === 'cash' && a.currency !== 'EGP' ? a.currency : a?.category === 'gold' || a?.category === 'silver' ? a.category : null;
     if (!a || !symbol || !market[symbol]) return refuse(lang, 'مفيش سعر سوق للأصل ده دلوقتي.', 'There is no market price for this asset right now.');
-    await q("update app.assets set price_mode = 'market' where id = $1 and user_id = $2", [a.id, userId]);
+    await portfolios.setPriceMode(q, userId, a.id, 'market');
     return { ok: true, id: a.id };
   });
 }
@@ -65,7 +64,7 @@ export async function renameAsset(assetId: unknown, name: unknown): Promise<Resu
   return change(async ({ q, userId, lang, portfolio }) => {
     const n = typeof name === 'string' ? name.trim().slice(0, 60) : '';
     if (!isId(assetId) || !portfolio.assets.some(a => a.id === assetId) || !n) return refuse(lang, 'اكتب اسم.', 'Enter a name.');
-    await q('update app.assets set name = $1 where id = $2 and user_id = $3', [n, assetId, userId]);
+    await portfolios.renameAsset(q, userId, assetId, n);
     return { ok: true, id: assetId };
   });
 }
@@ -73,7 +72,7 @@ export async function renameAsset(assetId: unknown, name: unknown): Promise<Resu
 /** Clears every asset with its transactions and the daily totals. Liabilities go too only when the person says so. */
 export async function clearAssets(withLiabilities: unknown): Promise<Result> {
   return change(async ({ q }) => {
-    await q('select app.clear_assets($1)', [withLiabilities === true]);
+    await portfolios.clearAssets(q, withLiabilities === true);
     return { ok: true, id: '' };
   });
 }
@@ -82,8 +81,8 @@ export async function clearAssets(withLiabilities: unknown): Promise<Result> {
 export async function clearAsset(assetId: unknown): Promise<Result> {
   return change(async ({ q, lang }) => {
     // Already gone, for example from a second tap or another tab, is what the person asked for.
-    if (!isId(assetId)) return refuse(lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
-    await q('select app.clear_asset($1)', [assetId]);
+    if (!isId(assetId)) return reload(lang);
+    await portfolios.clearAsset(q, assetId);
     return { ok: true, id: assetId };
   });
 }
@@ -101,8 +100,8 @@ export async function savePrices(values: unknown): Promise<Result> {
       if (!r.twin) { list.push(r.tx); p = r.next; }
     }
     if (Object.keys(errors).length) return { ok: false, errors };
-    if (p.transactions.length > LIMIT) return refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
-    for (const x of list) { await addTx(q, userId, x); await q("update app.assets set price_mode = 'manual' where id = $1 and user_id = $2", [x.assetId, userId]); }
+    if (p.transactions.length > LIMIT) return full(lang);
+    for (const x of list) { await portfolios.addTx(q, userId, x); await portfolios.setPriceMode(q, userId, x.assetId!, 'manual'); }
     return { ok: true, id: String(list.length) };
   });
 }

@@ -7,7 +7,7 @@ import { CATEGORY, monthsText, type Pair } from '@/lib/i18n';
 import { D } from '@/lib/ledger';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadCheckup } from '@/server/records';
+import { loadCheckup } from '@/server/store/checkup';
 
 export const metadata: Metadata = { title: 'كشف على فلوسك' };
 export default async function CheckupPage() {

@@ -6,7 +6,7 @@ import { dateText, type Pair } from '@/lib/i18n';
 import { planState, type PlanKind } from '@/lib/plans';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadPlanners } from '@/server/records';
+import { loadPlanners } from '@/server/store/planners';
 
 export const metadata: Metadata = { title: 'خطط المناسبات' };
 const NEW: [PlanKind, IconName, Pair, Pair][] = [

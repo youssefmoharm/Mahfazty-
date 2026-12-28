@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Market } from '@/lib/types';
 import { asJob } from './db';
-import { loadMarket } from './records';
+import { loadMarket } from './store/market';
 
 let kept: { at: number; market: Market } | null = null;
 /** Market prices for a page anyone can open, read from the database at most once in ten minutes however many people come. Null when they cannot be read. */
