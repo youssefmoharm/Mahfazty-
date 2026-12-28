@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import pg from 'pg';
 import { startAuth } from './auth-server.mjs';
 import journeys from './journeys.mjs';
+import newer from './newer.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const APP = 54331, AUTH = 54332, DB = `e2e_${Date.now()}`, at = role => `postgres://${role}@127.0.0.1:${process.env.PGPORT_LOCAL ?? 54329}/${DB}`, site = `http://localhost:${APP}`, shots = process.env.SHOTS;
@@ -39,7 +40,7 @@ const ai = createServer(async (q, r) => {
   if (/اتكلمنا/.test(question)) return r.end(call('search_past', { words: 'مقدم شقة' }) + 'data: [DONE]\n\n');
   return say(/شقة/.test(system.split('Remembered')[1] ?? '') ? 'فاكر إنك بتجمّع لشقة.' : 'أهلًا بيك. ', ' نتكلم في إيه؟');
 }).listen(AI);
-const env = { ...process.env, NODE_OPTIONS: `--import ${new URL('./offline.mjs', import.meta.url)}`, GROQ_API_URL: `http://localhost:${AI}`, GROQ_API_KEY: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com' };
+const env = { ...process.env, NODE_OPTIONS: `--import ${new URL('./offline.mjs', import.meta.url)}`, GROQ_API_URL: `http://localhost:${AI}`, GROQ_API_KEY: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com, salma@example.com, owner@example.com', OWNER_EMAILS: 'owner@example.com' };
 const app = spawn('node_modules/.bin/next', ['start', '-p', String(APP)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; app.stdout.on('data', d => (log += d)); app.stderr.on('data', d => (log += d));
 for (let i = 0; i < 60; i++) { if (await fetch(site).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
@@ -69,6 +70,8 @@ async function join(page, email, base = 'EGP') {
 }
 
 try {
+  // `ONLY=newer npm run test:e2e` runs just the later journeys, which do not build on the others.
+  if (process.env.ONLY !== 'newer') {
   const a = await person(), b = await person({ viewport: { width: 390, height: 844 } }), { page } = a;
   await step('pages before the app open in both languages', async () => {
     await page.goto('/'); await shot(page, 'landing-ar'); await has(page, 'كل اللي تملكه');
@@ -95,6 +98,8 @@ try {
     for (const k of ['gold', 'cash', 'real_estate', 'stocks', 'funds', 'silver', 'other']) { await page.goto(`/assets/new/${k}`); await page.locator('form button.p').waitFor(); await shot(page, `new-${k}`); }
   });
   await journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies, asked, newPhone: () => person({ viewport: { width: 390, height: 844 } }) });
+  }
+  await newer({ person, join, has, shot, day, owner, step, site, auth, main });
   assert.deepEqual(problems, [], 'the browser reported errors');
   console.log('All journeys passed.');
 } catch (e) {

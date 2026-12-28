@@ -12,8 +12,8 @@ const ITEMS: Record<string, [Pair, IconName]> = {
 const MENU: [Pair | null, string[]][] = [[['محفظتك', 'Your portfolio'], ['/overview', '/assets', '/transactions']], [['تابع وافهم', 'Follow and understand'], ['/markets', '/analytics']], [['يساعدك', 'Helpers'], ['/assistant', '/tools']], [null, ['/settings']]];
 const MORE = ['/transactions', '/markets', '/analytics', '/settings'];
 /** Pages reached from the tools page. */
-const INSIDE = ['/zakat', '/goals', '/inflation', '/report', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy'];
-const opens = (path: string, href: string, phone?: boolean) => [href, ...(href === '/tools' ? [...INSIDE, ...(phone ? MORE : [])] : [])].some(h => path === h || path.startsWith(`${h}/`));
+const INSIDE = ['/zakat', '/goals', '/inflation', '/report', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy', '/week'];
+const opens = (path: string, href: string, phone?: boolean) => [href, ...(href === '/markets' ? ['/prices'] : []), ...(href === '/tools' ? [...INSIDE, ...(phone ? MORE : [])] : [])].some(h => path === h || path.startsWith(`${h}/`));
 
 function Item({ href, lang, path, phone }: { href: string; lang: Lang; path: string; phone?: boolean }) {
   const [name, icon] = ITEMS[href]!, t = tr(lang);

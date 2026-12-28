@@ -5,9 +5,11 @@ import { Chart, type Point } from '@/components/chart';
 import { METALS, Move, priceAt } from '@/components/market';
 import { SourceLink } from '@/components/sources';
 import { AssetRow, Chip, Num } from '@/components/ui';
+import { Why } from '@/components/why';
 import { SYMBOL_NAME, isFresh } from '@/lib/alerts';
 import { momentText, shiftDay } from '@/lib/i18n';
 import type { MarketSymbol } from '@/lib/types';
+import { whyPrice } from '@/lib/why';
 import { openBook } from '@/server/book';
 import { asJob } from '@/server/db';
 import { loadBefore, loadDays } from '@/server/records';
@@ -24,7 +26,7 @@ export default async function MarketPage({ params, searchParams }: { params: Pro
   const own = totals.holdings.filter(h => h.position.quantity.gt(0) && (metal ? h.asset.category === s : h.asset.currency === s)), row = (n: string, v: React.ReactNode) => <><dt>{n}</dt><dd>{v}</dd></>;
   return <>
     <Link className="back" href="/markets">{t(['كل الأسواق', 'All markets'])}</Link>
-    <div className="hero"><div><h1>{t(name)}</h1><p className="s"><Chip k={isFresh(m) ? 'ok' : 'old'} f={f} /> {t(['سعر ', 'Price at '])}<bdi>{momentText(m.observedAt, view.lang)}</bdi></p><div className="big"><Num>{point(today, m.price).label}</Num> <small>{unit}</small></div><p><Move now={m.price} before={before[s]} f={f} fineness={fineness} /></p></div></div>
+    <div className="hero"><div><h1>{t(name)}</h1><p className="s"><Chip k={isFresh(m) ? 'ok' : 'old'} f={f} /> {t(['سعر ', 'Price at '])}<bdi>{momentText(m.observedAt, view.lang)}</bdi></p><div className="big"><Why why={whyPrice(f, s, m, name, fineness)} lang={view.lang}><Num>{point(today, m.price).label}</Num></Why> <small>{unit}</small></div><p><Move now={m.price} before={before[s]} f={f} fineness={fineness} /></p></div></div>
     {isFresh(m) ? null : <div className="note warn mb"><span>{t(['السعر ده مش جديد. المصدر ماردش من فترة، فسايبين آخر سعر وصلنا.', 'This price is not current. The source has not answered for a while, so the last price we got is kept.'])}</span></div>}
     <div className="cards"><section className="card"><h2>{t(['السعر خلال آخر سنة', 'Price over the past year'])}</h2>{points.length > 1 ? <Chart points={points} today={today} lang={view.lang} hide={false} title={name} gapNote={['المتقطع: أيام مفيش ليها سعر معروف.', 'Dashed: days without a known price.']} /> : <p className="s">{t(['الأسعار القديمة لسه بتتجمع. جرّب بعد شوية.', 'Past prices are still being collected. Try again later.'])}</p>}</section>
       <section className="card"><h2>{t(['التفاصيل', 'Details'])}</h2><dl>{row(t(['آخر سعر', 'Latest price']), <Num>{point(today, m.price).label}</Num>)}{before[s] ? row(t(['السعر قبلها', 'Price before it']), <><Num>{point(today, before[s]!.price).label}</Num><br /><span className="s">{momentText(before[s]!.observedAt, view.lang)}</span></>) : null}{row(t(['المصدر', 'Source']), <SourceLink name={m.source} />)}{points.length > 1 ? row(t(['أسعار الأيام اللي فاتت', 'Past days']), <SourceLink name="currency-api" />) : null}</dl></section>

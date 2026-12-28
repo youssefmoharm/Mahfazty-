@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { setLook } from '@/app/actions/account';
+import { Type } from '@/components/type';
 import { Logo } from '@/components/ui';
 import { locale } from '@/server/locale';
 import '../brand.css';
@@ -22,7 +23,7 @@ export default async function OutsideLayout({ children }: { children: React.Reac
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-theme="light">
       <body className="out"><div className="app"><main className="main"><Shapes />
         <div className="top"><Link className="logo" href="/" style={{ display: 'flex', minHeight: 44, alignItems: 'center' }}><Logo lang={lang} /></Link><form className="tools" action={setLook} style={{ maxWidth: 'none' }}><button className="btn t" name="lang" value={lang === 'ar' ? 'en' : 'ar'} lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? 'English' : 'العربية'}</button><Link className="btn t" href="/sign-in">{t(['دخول', 'Sign in'])}</Link></form></div>
-        {children}</main></div></body>
+        {children}</main></div><Type lang={lang} /></body>
     </html>
   );
 }

@@ -6,6 +6,7 @@ import { CONSENT, type Pair } from '@/lib/i18n';
 import { CURRENCIES } from '@/lib/types';
 import { auth, currentAccount, mayEnter, profileOf, requireAccount, requirePerson } from '@/server/auth';
 import { asPerson } from '@/server/db';
+import { endSessions } from '@/server/devices';
 import { locale, remember } from '@/server/locale';
 
 export interface FormState { error?: string; done?: string; email?: string }
@@ -117,12 +118,14 @@ export async function saveSettings(_: FormState, f: FormData): Promise<FormState
 }
 
 export async function changePassword(_: FormState, f: FormData): Promise<FormState> {
-  await requirePerson();
+  const me = await requirePerson();
   const { t } = await locale(), next = String(f.get('next') ?? '');
   if (next.length < 10) return { error: t(SHORT) };
-  const { error } = await auth().changePassword({ currentPassword: String(f.get('current') ?? ''), newPassword: next, revokeOtherSessions: true });
+  // Asking the service to end the others would end this session too and start a new one, which would ask for the second code again.
+  const { error } = await auth().changePassword({ currentPassword: String(f.get('current') ?? ''), newPassword: next, revokeOtherSessions: false });
   if (error) return { error: says(error, /invalid credentials|invalid password/i) ? t(['كلمة السر الحالية غلط.', 'The current password is wrong.']) : await explain(error) };
-  return { done: t(['كلمة السر اتغيرت، والأجهزة التانية اتسجل خروجها.', 'Password changed, and other devices were signed out.']) };
+  const out = await endSessions(me, 'others').catch(e => { console.error('Other devices were not signed out', e instanceof Error ? e.message : e); return false; });
+  return { done: out ? t(['كلمة السر اتغيرت، والأجهزة التانية اتسجل خروجها.', 'Password changed, and other devices were signed out.']) : t(['كلمة السر اتغيرت، بس ماقدرناش نخرّج الأجهزة التانية. خرّجها من صفحة أمان الحساب.', 'Password changed, but we could not sign out your other devices. Sign them out from the account security page.']) };
 }
 
 /** Deletes every record first, then the sign-in account. Asks for the password again, because it cannot be undone. */
