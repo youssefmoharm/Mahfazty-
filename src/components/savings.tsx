@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { CURRENCY, dateText } from '@/lib/i18n';
 import { D, type Valued } from '@/lib/ledger';
 import { EVERY_NAME, PAYS_NAME, cashIn, certificateState, circleState, payDay, recordInterest } from '@/lib/savings';
+import { whyValue } from '@/lib/why';
 import type { Book } from '@/server/book';
 import { ClearAsset, Rename } from './buttons';
 import { Sources } from './sources';
 import { CircleStep, type Account } from './savings-forms';
 import { Gain, Num, TxRow, newest } from './ui';
+import { Why } from './why';
 
 /** The person's cash accounts in one currency, pounds by default. */
 export const accountsIn = (book: Book, currency = 'EGP'): Account[] => book.totals.holdings.filter(h => h.asset.category === 'cash' && h.asset.currency === currency).map(h => ({ id: h.asset.id, name: h.asset.name, currency: h.asset.currency }));
@@ -19,7 +21,7 @@ export function SavingsPage({ book, h }: { book: Book; h: Valued }) {
   const list = newest(every.filter(x => !x.deletedAt));
   const clear = <ClearAsset small lang={view.lang} id={a.id} name={a.name} transactions={every.filter(x => !x.accountId).length} linked={every.filter(x => x.accountId).length} />;
   const head = (big: D, note: React.ReactNode, act: React.ReactNode) => <><Link className="back" href="/assets">{t(['كل الأصول', 'All assets'])}</Link>
-    <div className="hero"><div><h1>{a.name}</h1><p className="s">{certificate ? t(['شهادة ادخار', 'Bank certificate']) : t(['جمعية', 'Savings circle'])}</p><div className="big"><Num>{f.whole(big)}</Num> <small>{f.unit}</small></div><p className="s">{note}</p><Rename id={a.id} name={a.name} lang={view.lang} /></div><div className="act">{act}{clear}</div></div></>;
+    <div className="hero"><div><h1>{a.name}</h1><p className="s">{certificate ? t(['شهادة ادخار', 'Bank certificate']) : t(['جمعية', 'Savings circle'])}</p><div className="big">{h.value?.eq(big) ? <Why why={whyValue({ totals, portfolio, market: book.market, f }, h)} lang={view.lang}><Num>{f.whole(big)}</Num></Why> : <Num>{f.whole(big)}</Num>} <small>{f.unit}</small></div><p className="s">{note}</p><Rename id={a.id} name={a.name} lang={view.lang} /></div><div className="act">{act}{clear}</div></div></>;
   const history = <section className="card"><h2>{t(['المعاملات', 'Transactions'])}</h2>{list.length ? list.map(x => <TxRow key={x.id} x={x} p={portfolio} f={f} totals={totals} />) : <p className="s">{t(['لسه مفيش.', 'None yet.'])}</p>}</section>;
 
   if (certificate) {

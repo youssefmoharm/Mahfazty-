@@ -11,6 +11,9 @@ const config: NextConfig = {
   serverExternalPackages: ['pg', 'pdfkit'],
   // The weekly restore rehearsal builds its empty database from these.
   outputFileTracingIncludes: { '/api/cron/backup': ['./db/migrations/*.sql'], '/api/report': ['./src/assets/report/*', './node_modules/pdfkit/js/data/*'], '/api/legacy': ['./src/assets/report/*', './node_modules/pdfkit/js/data/*'] },
-  headers: async () => [{ source: '/(.*)', headers }],
+  headers: async () => [{ source: '/(.*)', headers },
+    // Type and logos rarely change, so a weak connection does not ask about them again on every page.
+    { source: '/brand/fonts/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, stale-while-revalidate=86400' }] },
+    { source: '/brand/:file*.svg', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }] }],
 };
 export default config;

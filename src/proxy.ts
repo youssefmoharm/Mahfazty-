@@ -5,4 +5,4 @@ import { auth } from '@/server/auth';
 export default function proxy(request: NextRequest) {
   return auth().middleware({ loginUrl: '/sign-in' })(request);
 }
-export const config = { matcher: ['/overview/:path*', '/assets/:path*', '/transactions/:path*', '/markets/:path*', '/analytics', '/alerts', '/tools', '/zakat', '/goals/:path*', '/inflation', '/report', '/assistant/:path*', '/sharing/:path*', '/calendar', '/debts/:path*', '/property', '/what-if', '/import', '/quick', '/legacy', '/price-alerts', '/settings/:path*', '/start', '/api/chat', '/api/calendar', '/api/legacy', '/api/export', '/api/report', '/api/photos/:path*'] };
+export const config = { matcher: ['/overview/:path*', '/assets/:path*', '/transactions/:path*', '/markets/:path*', '/analytics', '/alerts', '/tools', '/zakat', '/goals/:path*', '/inflation', '/report', '/assistant/:path*', '/sharing/:path*', '/calendar', '/debts/:path*', '/property', '/what-if', '/import', '/quick', '/legacy', '/price-alerts', '/settings/:path*', '/start', '/second-step', '/week', '/prices', '/feedback', '/api/chat', '/api/calendar', '/api/legacy', '/api/export', '/api/report', '/api/photos/:path*'] };

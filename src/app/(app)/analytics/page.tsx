@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { ProfitChart, WorthChart } from '@/components/profit';
 import { Sources } from '@/components/sources';
 import { Allocation, Dot, Empty, Gain, Num } from '@/components/ui';
+import { Why } from '@/components/why';
 import { CATEGORY, CURRENCY, dateText, shiftDay, type Pair } from '@/lib/i18n';
 import type { DayPoint } from '@/lib/history';
 import { D, type Valued } from '@/lib/ledger';
 import type { Category } from '@/lib/types';
+import { whyEver, whyHeld, whyIncome, whySold, whySum } from '@/lib/why';
 import { openBook } from '@/server/book';
 import { openHistory } from '@/server/history';
 
@@ -21,7 +23,7 @@ function Bars({ rows }: { rows: { key: string; name: React.ReactNode; v: D; text
 }
 
 export default async function Analytics({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
-  const book = await openBook(), { totals, f, view, today } = book, { t } = f, past = await openHistory(), { from } = await searchParams, comma = t(['، ', ', ']);
+  const book = await openBook(), { totals, f, view, today } = book, { t } = f, facts = { totals, portfolio: book.portfolio, market: book.market, f }, past = await openHistory(), { from } = await searchParams, comma = t(['، ', ', ']);
   const h1 = <h1>{t(['التحليلات', 'Analytics'])}</h1>;
   if (!totals.holdings.length) return <><div className="mb">{h1}</div><Empty title={t(['لسه مفيش حاجة نحللها', 'Nothing to analyse yet'])} text={t(['التحليلات بتبدأ من أول أصل تسجله.', 'Analytics start with the first asset you record.'])}><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></Empty></>;
 
@@ -44,13 +46,13 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
     <div className="cards">
       {now ? <section className="card wide"><h2>{t(['الفلوس اللي حطيتها قصاد مكسب السوق', 'Money you put in, and what the market did'])}</h2>
         <div className="ranges" role="group" aria-label={t(['الفترة', 'Period'])}>{PERIODS.map(([k, n]) => <Link key={k} className="pill" href={`/analytics?from=${k}`} scroll={false} aria-current={k === period[0] ? 'true' : undefined}>{t(n)}</Link>)}</div>
-        <dl className="steps">{step(start ? `${t(['قيمة أصولك يوم ', 'Worth on '])}${dateText(start.date, view.lang)}` : t(['قبل أول أصل', 'Before your first asset']), <Num>{f.whole(was.value)}</Num>)}{step(t(['فلوس أضفتها أو سحبتها', 'Money added or taken out']), <Num>{f.signed(added)}</Num>)}{step(t(['مكسب أو خسارة السوق', 'Market gain or loss']), <Gain g={market} f={f} />)}{step(t(['قيمتها دلوقتي', 'Worth now']), <Num>{f.whole(now.value)}</Num>)}</dl>
+        <dl className="steps">{step(start ? `${t(['قيمة أصولك يوم ', 'Worth on '])}${dateText(start.date, view.lang)}` : t(['قبل أول أصل', 'Before your first asset']), <Num>{f.whole(was.value)}</Num>)}{step(t(['فلوس أضفتها أو سحبتها', 'Money added or taken out']), <Num>{f.signed(added)}</Num>)}{step(t(['مكسب أو خسارة السوق', 'Market gain or loss']), <Why lang={view.lang} why={whySum(facts, ['مكسب أو خسارة السوق', 'Market gain or loss'], ['قيمة أصولك دلوقتي، ناقص قيمتها في أول الفترة، وناقص الفلوس اللي دخلت أو خرجت.', 'What your assets are worth now, minus their worth at the start of the period and the money that went in or out.'], [[['قيمتها دلوقتي', 'Worth now'], f.whole(now.value)], [['ناقص قيمتها في الأول', 'Minus worth at the start'], f.whole(was.value.neg())], [['ناقص اللي أضفته أو سحبته', 'Minus money added or taken out'], f.signed(added.neg())], [['مكسب أو خسارة السوق', 'Market gain or loss'], f.signed(market)]])}><Gain g={market} f={f} /></Why>)}{step(t(['قيمتها دلوقتي', 'Worth now']), <Num>{f.whole(now.value)}</Num>)}</dl>
         <p className="s" style={{ marginTop: 10 }}>{t(['محسوب على الأصول اللي ليها سعر وتكلفة، من غير النقد بالجنيه والالتزامات. المصنعية داخلة في الفلوس اللي حطيتها.', 'Covers assets with a price and a cost, without cash in pounds or liabilities. Making charges are part of the money you put in.'])}{past.left.length ? ` ${t(['مش محسوب لأن سعر شراه ناقص: ', 'Left out because what you paid is missing: '])}${past.left.map(a => a.name).join(comma)}.` : ''}{undated.length ? ` ${t(['من غير تاريخ شرا، فمكسبها كله ظاهر من يوم ما سجلتها: ', 'No purchase date, so the whole gain appears on the day you recorded it: '])}${undated.map(h => h.asset.name).join(comma)}.` : ''}</p></section> : null}
       {now ? <><section className="card"><h2>{t(['كسبان ولا خسران مع الوقت', 'Up or down over time'])}</h2><ProfitChart book={book} days={past.days} list={all} title={['مكسبك أو خسارتك في كل أصولك', 'Gain or loss on all your assets']} /></section>
         <section className="card"><h2>{t(['قيمة أصولك وفلوسك اللي فيها', 'What your assets are worth, and your money in them'])}</h2><WorthChart book={book} days={past.days} list={all} /><p className="s">{t(['الفرق بين الخطين هو مكسبك أو خسارتك.', 'The space between the lines is your gain or loss.'])}</p></section></> : null}
       <div className="stack">
-      {rated.length ? <section className="card"><h2>{t(['أداء كل أصل من يوم ما اشتريته', 'How each asset did since you bought it'])}</h2><Bars rows={rated.map(({ h, v }) => ({ key: h.asset.id, name: <Link href={`/assets/${h.asset.id}`} style={{ textDecoration: 'underline', textUnderlineOffset: 4 }}>{h.asset.name}</Link>, v, text: <Gain g={v} of={h.position.cost} f={f} /> }))} />
-        <dl style={{ marginTop: 16 }}><dt>{t(['على اللي لسه معاك', 'On what you still hold'])}</dt><dd><Gain g={totals.unrealised} of={totals.knownCost} f={f} /></dd><dt>{t(['من اللي بعته', 'From sales'])}</dt><dd><Gain g={totals.realised} f={f} /></dd><dt>{t(['أرباح وفوايد استلمتها', 'Income received'])}</dt><dd><Num>{f.whole(totals.income)}</Num></dd>{fees.gt(0) ? <><dt>{t(['مصاريف', 'Fees'])}</dt><dd><Num>{f.whole(fees.neg())}</Num></dd></> : null}</dl></section> : null}
+      {rated.length ? <section className="card"><h2>{t(['أداء كل أصل من يوم ما اشتريته', 'How each asset did since you bought it'])}</h2><Bars rows={rated.map(({ h, v }) => ({ key: h.asset.id, name: <Link href={`/assets/${h.asset.id}`} style={{ textDecoration: 'underline', textUnderlineOffset: 4 }}>{h.asset.name}</Link>, v, text: <Why why={whyEver(facts, h, v)} lang={view.lang}><Gain g={v} of={h.position.cost} f={f} /></Why> }))} />
+        <dl style={{ marginTop: 16 }}><dt>{t(['على اللي لسه معاك', 'On what you still hold'])}</dt><dd><Why why={whyHeld(facts)} lang={view.lang}><Gain g={totals.unrealised} of={totals.knownCost} f={f} /></Why></dd><dt>{t(['من اللي بعته', 'From sales'])}</dt><dd><Why why={whySold(facts)} lang={view.lang}><Gain g={totals.realised} f={f} /></Why></dd><dt>{t(['أرباح وفوايد استلمتها', 'Income received'])}</dt><dd><Why why={whyIncome(facts)} lang={view.lang}><Num>{f.whole(totals.income)}</Num></Why></dd>{fees.gt(0) ? <><dt>{t(['مصاريف', 'Fees'])}</dt><dd><Num>{f.whole(fees.neg())}</Num></dd></> : null}</dl></section> : null}
       {byKind.size ? <section className="card"><h2>{t([`مكسب كل نوع: ${period[1][0]}`, `Gain of each kind: ${period[1][1]}`])}</h2><Bars rows={[...byKind].sort((a, b) => b[1].cmp(a[1])).map(([k, v]) => ({ key: k, name: t(CATEGORY[k]), v, text: <Gain g={v} f={f} /> }))} /><p className="s" style={{ marginTop: 10 }}>{t(['من غير الفلوس اللي دخلت أو خرجت.', 'Money moved in or out is not counted.'])}</p></section> : null}
       </div><div className="stack">
       {kinds.length ? <section className="card"><h2>{t(['توزيع أصولك', 'How your assets are split'])}</h2><Allocation totals={totals} />{kinds.map(([k, v]) => <div className="row" key={k}><Dot c={k} /><Link href={`/assets?type=${k}`}>{t(CATEGORY[k])}</Link><b>{part(v)}</b><span className="v n" style={{ width: 'auto', minWidth: 80 }}>{f.whole(v)}</span></div>)}</section> : null}

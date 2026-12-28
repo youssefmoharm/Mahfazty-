@@ -151,6 +151,16 @@ describe.skipIf(!owner)('database isolation', () => {
     await expect(jobs.query("update app.price_alerts set email = 'x@example.com'")).rejects.toThrow(/permission denied/); expect((await jobs.query('update app.price_alerts set reached_at = now(), reached_price = 60 where id = $1', [id])).rowCount).toBe(1);
     expect((await person(mona, q => q('delete from app.price_alerts'))).rowCount).toBe(1);
   });
+  test('login codes, devices and reports belong to one person, and only reports reach the people who run the app', async () => {
+    const report = randomUUID();
+    await person(mona, async q => { await q("insert into app.second_factors (user_id, secret) values ($1, 'sealed')", [mona]); await q('insert into app.recovery_codes (user_id, hash) values ($1, $2)', [mona, 'a'.repeat(64)]); await q("insert into app.sessions (user_id, session_id, device) values ($1, 's1', 'Chrome')", [mona]); await q("insert into app.feedback (id, user_id, kind, message, page) values ($1, $2, 'idea', 'hello', '/overview')", [report, mona]); });
+    for (const t of ['second_factors', 'recovery_codes', 'sessions', 'feedback']) { expect((await person(karim, q => q(`select 1 from app.${t}`))).rowCount, t).toBe(0); expect((await person(null, q => q(`select 1 from app.${t}`))).rowCount, t).toBe(0); }
+    expect((await person(karim, q => q('update app.sessions set passed_at = now()'))).rowCount).toBe(0); expect((await person(karim, q => q('delete from app.second_factors'))).rowCount).toBe(0);
+    await expect(person(karim, q => q("insert into app.sessions (user_id, session_id, passed_at) values ($1, 's2', now())", [mona]))).rejects.toThrow(/row-level security/);
+    for (const t of ['second_factors', 'recovery_codes', 'sessions']) await expect(jobs.query(`select 1 from app.${t}`)).rejects.toThrow(/permission denied/);
+    expect((await jobs.query('select message from app.feedback where id = $1', [report])).rows).toEqual([{ message: 'hello' }]); expect((await jobs.query('update app.feedback set done_at = now() where id = $1', [report])).rowCount).toBe(1); await expect(jobs.query("update app.feedback set message = 'x'")).rejects.toThrow(/permission denied/); await expect(person(mona, q => q('update app.feedback set done_at = null'))).rejects.toThrow(/permission denied/);
+    expect((await person(mona, q => q('delete from app.second_factors'))).rowCount).toBe(1); expect((await person(mona, q => q('select 1 from app.recovery_codes'))).rowCount).toBe(0);
+  });
   test('people cannot invent market prices or snapshots', async () => {
     await expect(person(mona, q => q("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 1, 'x', now())"))).rejects.toThrow(/permission denied/);
     await expect(person(mona, q => q("insert into app.snapshots values ($1, '2026-12-01', 1, 1, 0, 0, '{}', '{}', '[]')", [mona]))).rejects.toThrow(/permission denied/);
@@ -163,10 +173,10 @@ describe.skipIf(!owner)('database isolation', () => {
   });
   test('deleting a profile removes every record that belonged to it', async () => {
     const id = randomUUID(), a = randomUUID(), t = randomUUID();
-    await person(id, async q => { await q("insert into app.profiles (user_id, consent_text) values ($1, 'I agree that my records are stored.')", [id]); await newAsset(q, a, id); await newDeposit(q, t, id, a); await q('update app.transactions set amount = 9'); });
+    await person(id, async q => { await q("insert into app.profiles (user_id, consent_text) values ($1, 'I agree that my records are stored.')", [id]); await newAsset(q, a, id); await newDeposit(q, t, id, a); await q('update app.transactions set amount = 9'); await q("insert into app.second_factors (user_id, secret) values ($1, 'x')", [id]); await q('insert into app.recovery_codes (user_id, hash) values ($1, $2)', [id, 'b'.repeat(64)]); await q("insert into app.sessions (user_id, session_id) values ($1, 's')", [id]); await q("insert into app.feedback (id, user_id, kind, message, page) values ($1, $1, 'idea', 'hello', '/')", [id]); });
     await person(id, q => q('delete from app.profiles'));
     const o = new pg.Client({ connectionString: owner }); await o.connect();
-    for (const table of ['profiles', 'assets', 'transactions', 'transaction_revisions']) expect((await o.query(`select 1 from app.${table} where user_id = $1`, [id])).rowCount, table).toBe(0);
+    for (const table of ['profiles', 'assets', 'transactions', 'transaction_revisions', 'sessions', 'feedback', 'second_factors', 'recovery_codes']) expect((await o.query(`select 1 from app.${table} where user_id = $1`, [id])).rowCount, table).toBe(0);
     await o.end();
   });
 });

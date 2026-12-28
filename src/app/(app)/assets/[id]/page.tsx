@@ -6,9 +6,11 @@ import { ProfitChart } from '@/components/profit';
 import { SavingsPage } from '@/components/savings';
 import { Sources } from '@/components/sources';
 import { Chip, Gain, Num, TxRow, categoryName, newest, statusOf } from '@/components/ui';
+import { Why } from '@/components/why';
 import { CURRENCY, FORM, cairoDay, dateText, momentText, priceName, purityName, type Pair } from '@/lib/i18n';
 import { D, gramThen, isPound, purchase, value } from '@/lib/ledger';
 import { FIRST_DAY } from '@/lib/types';
+import { whyGain, whyValue } from '@/lib/why';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { openHistory } from '@/server/history';
@@ -19,7 +21,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   const h = totals.holdings.find(x => x.asset.id === id) ?? (asset?.category === 'savings' ? value(asset, totals.ledger.positions.get(id)!, market) : undefined);
   if (!h) notFound();
   if (h.asset.category === 'savings') return <SavingsPage book={book} h={h} />;
-  const { asset: a, position: p } = h, pound = isPound(a), status = statusOf(h, today), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null);
+  const facts = { totals, portfolio, market, f }, { asset: a, position: p } = h, pound = isPound(a), status = statusOf(h, today), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null);
   const symbol = a.category === 'cash' ? (a.currency as 'USD') : a.category === 'gold' || a.category === 'silver' ? a.category : null, avg = p.cost && p.quantity.gt(0) && a.unit !== 'own' ? p.cost.div(p.quantity) : null, purity = purityName(a);
   const past = await openHistory(), photos = a.category === 'cash' ? null : (await asPerson(book.person.id, q => q<{ id: string; created_at: Date }>('select id, created_at from app.photos where asset_id = $1 order by created_at, id', [a.id]))).rows.map(r => ({ id: r.id, date: dateText(cairoDay(r.created_at), view.lang) }));
   // Clearing takes the asset's own transactions with it. Transfers, and money it lent to other records, belong to both sides and stay.
@@ -33,7 +35,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   return <>
     <Link className="back" href="/assets">{t(['كل الأصول', 'All assets'])}</Link>
     <div className="hero"><div><h1>{a.name}</h1><p className="s">{categoryName(h, f)} {pound ? null : <Chip k={status} f={f} />} {h.pricedOn ? t(['بسعر يوم ', 'priced ']) + (h.source === 'market' ? momentText(h.pricedOn, view.lang) : dateText(h.pricedOn, view.lang)) : ''}</p>
-      <div className="big"><Num>{h.value ? f.whole(h.value) : '—'}</Num> <small>{f.unit}</small></div>{h.value === null ? <p className="s">{t(['مالوش سعر، فمش محسوب في ثروتك.', 'It has no price, so it is not counted in your wealth.'])}</p> : pound ? null : <p><Gain g={h.gain} of={p.cost} f={f} /> {h.gain?.isZero() === false ? t(['على اللي لسه معاك', 'on what you still hold']) : ''}</p>}<Rename id={a.id} name={a.name} lang={view.lang} /></div>
+      <div className="big"><Why why={whyValue(facts, h)} lang={view.lang}><Num>{h.value ? f.whole(h.value) : '—'}</Num></Why> <small>{f.unit}</small></div>{h.value === null ? <p className="s">{t(['مالوش سعر، فمش محسوب في ثروتك.', 'It has no price, so it is not counted in your wealth.'])}</p> : pound ? null : <p>{h.gain ? <Why why={whyGain(facts, h)} lang={view.lang}><Gain g={h.gain} of={p.cost} f={f} /></Why> : <Gain g={h.gain} of={p.cost} f={f} />} {h.gain?.isZero() === false ? t(['على اللي لسه معاك', 'on what you still hold']) : ''}</p>}<Rename id={a.id} name={a.name} lang={view.lang} /></div>
       <div className="act"><Link className="btn p" href={`/transactions/new?asset=${a.id}&type=${a.category === 'cash' ? 'deposit' : 'buy'}`}>{t(['سجّل معاملة', 'Record a transaction'])}</Link>{metal && p.quantity.gt(0) ? <Link className="btn" href={`/assets/${a.id}/sell`}>{t(['لو بعته؟', 'If you sold it?'])}</Link> : null}{a.category === 'real_estate' ? <Link className="btn" href="/property">{t(['الإيجار والعائد', 'Rent and return'])}</Link> : null}{pound ? null : <Link className="btn" href={`/transactions/new?type=value&asset=${a.id}`}>{t(['حدّث السعر', 'Update price'])}</Link>}{!pound && a.priceMode === 'manual' && symbol && market[symbol] ? <FollowMarket id={a.id} lang={view.lang} /> : null}<ClearAsset small lang={view.lang} id={a.id} name={a.name} transactions={every.filter(own).length} linked={every.filter(x => !own(x)).length} /></div></div>
     {!pound && p.cost === null && open ? <div className="note warn mb"><span>{t(['سعر الشرا ناقص، فمش هنقدر نقولك كسبان ولا خسران.', 'The purchase price is missing, so we can’t tell whether you gained or lost.'])} <Link href={`/transactions/${open.id}/edit`} style={{ textDecoration: 'underline' }}>{t(['اكتب سعر الشرا', 'Enter what you paid'])}</Link></span></div> : null}
     <div className="cols"><div className="stack">

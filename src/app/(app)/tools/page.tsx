@@ -14,6 +14,7 @@ const TOOLS: [Pair, [string, IconName, Pair, Pair][]][] = [
     ['/debts', 'debt', ['الأقساط والديون', 'Installments and debts'], ['بتدفع كام، وهتخلص إمتى', 'What you pay, and when it ends']],
     ['/property', 'building', ['إيراد العقارات', 'Property income'], ['الإيجار والمصاريف والعائد', 'Rent, costs and return']],
     ['/assets/new/savings', 'bank', ['شهادة أو جمعية', 'Certificate or circle'], ['سجّلها وتابع مواعيدها', 'Record one and follow its dates']],
+    ['/prices', 'markets', ['حدّث أسعارك', 'Update your prices'], ['الأسهم والصناديق والعقار في صفحة واحدة', 'Shares, funds and property on one page']],
     ['/price-alerts', 'bell', ['تنبيهات الأسعار', 'Price alerts'], ['نبلغك لما السعر يوصل', 'Know when a price is reached']]]],
   [['خطّط واحسب', 'Plan and work out'], [
     ['/goals', 'target', ['الأهداف', 'Goals'], ['وصلت لفين في عربيتك أو شقتك', 'How close you are to a car or a home']],
@@ -23,6 +24,7 @@ const TOOLS: [Pair, [string, IconName, Pair, Pair][]][] = [
   [['ملفات وعيلة', 'Files and family'], [
     ['/quick', 'quick', ['إدخال سريع', 'Fast entry'], ['جملة واحدة والبيانات تتملى', 'One sentence fills in the form']],
     ['/import', 'import', ['استيراد من Excel', 'Import from Excel'], ['كل أصولك مرة واحدة', 'All your assets at once']],
+    ['/week', 'history', ['ملخص الأسبوع', 'Weekly summary'], ['إيه اللي اتغير في ثروتك وليه', 'What changed in your wealth, and why']],
     ['/report', 'file', ['التقرير الشهري', 'Monthly report'], ['ملف PDF باللي اتغير', 'A PDF of what changed']],
     ['/sharing', 'family', ['عرض العيلة', 'Family view'], ['حد يشوف أصول تختارها', 'Let someone see assets you choose']],
     ['/legacy', 'key', ['ملف الورثة', 'Inheritance file'], ['اللي بتملكه، والورق فين', 'What you own, and where the papers are']]]],

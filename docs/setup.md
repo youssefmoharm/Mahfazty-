@@ -67,6 +67,27 @@ deleted photos go after 60 days. `app.photo_room()` caps the total below the fre
 If Neon Auth was lost too, people sign up again and get new ids. The script lists the old ids with their emails; run it with
 `--move old-id=new-id` for each person.
 
+## Two-step login and devices
+
+Neon Auth has no second step yet, so the app keeps its own: a code from any authenticator app after the password, and ten recovery codes that
+work once each. A session that has not given its code sees nothing, on any page or address. Five wrong codes in a row close the door for 30
+minutes. Secrets are stored encrypted with a key drawn from `BACKUP_KEY`, and recovery codes only as hashes. **Changing `BACKUP_KEY` locks out
+everyone who turned this on.** The app then needs `delete from app.second_factors` for them, run by the owner of the database.
+
+Someone who lost both the phone and the recovery codes needs the same, for their own row only, after you are sure who they are:
+`delete from app.second_factors where user_id = '…'`.
+
+The second step protects what the app shows. Neon Auth itself still accepts the password alone, so a stolen password can still be used there,
+for example to change it, but it opens no records.
+
+Settings lists each signed-in device by browser, system, country and last use. No internet address is kept. Signing one out works at once.
+
+## Reports from users
+
+The button at the top of every page sends a kind, a message, the page's path without any record's id, and the kind of device. The sender's email goes
+along only when they ask for an answer. Set `OWNER_EMAILS` to read reports at `/feedback`; for anyone else that page does not exist. With the
+Gmail settings below, a new report is emailed to those addresses too.
+
 ## Price alerts by email
 
 Alerts always show in the app. To email them too, for free and without a domain, set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (a Google
@@ -116,7 +137,7 @@ missing, the snapshot lists what was left out, and that day is not used in compa
 | Silver | currency-api, CC0 | Daily. With a free MetalCharts key, hourly. |
 | Past days | [currency-api](https://github.com/fawazahmed0/exchange-api), CC0 | For purchase dates and the charts, from 7 March 2024 on, and kept in `app.day_prices`. A day without a price stays empty. |
 | Inflation | IMF consumer price index (monthly, from CAPMAS), World Bank (yearly) as fallback | No key. Looked up daily; the page shows the last month it covers. |
-| Shares and funds | Entered by hand | No free source with the right to show Egyptian prices was found. Looked again in December 2026: egxapi.com is free, but its terms are a draft and grant no right to show the data. |
+| Shares and funds | Entered by hand | No free source with the right to show Egyptian prices was found. Looked again in December 2026: egxapi.com is free, but its terms are a draft and grant no right to show the data. Data plans with a licence are paid. The fund managers’ association (eima.org.eg) publishes fund prices in a public report without reuse terms, so its written permission would be needed. Until then, `/prices` gathers every hand-entered price on one page. |
 
 ## Known limits of the free plans
 

@@ -103,3 +103,22 @@ export async function clearAsset(assetId: unknown): Promise<Result> {
     return { ok: true, id: assetId };
   });
 }
+
+/** Saves today's price for several assets at once. All of them are kept, or none. */
+export async function savePrices(values: unknown): Promise<Result> {
+  const v = clean(values), typed = Object.entries(v).filter(([id, x]) => isId(id) && x.trim());
+  return change(async ({ q, userId, lang, portfolio, market }) => {
+    if (!typed.length) return refuse(lang, 'اكتب سعر واحد على الأقل.', 'Enter at least one price.');
+    const errors: Record<string, string> = {}, list: NonNullable<Prepared['tx']>[] = [], day = today(); let p = portfolio;
+    for (const [assetId, price] of typed) {
+      const r = prepareTx({ type: 'value', assetId, price, date: day }, { tx: crypto.randomUUID(), liability: '' }, { portfolio: p, market, today: day, lang });
+      if (!r.tx || !r.next || Object.keys(r.errors).length) { errors[assetId] = Object.values(r.errors)[0] ?? '—'; continue; }
+      // The same price saved twice on one day, from a second tap, is kept once.
+      if (!r.twin) { list.push(r.tx); p = r.next; }
+    }
+    if (Object.keys(errors).length) return { ok: false, errors };
+    if (p.transactions.length > LIMIT) return refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
+    for (const x of list) { await addTx(q, userId, x); await q("update app.assets set price_mode = 'manual' where id = $1 and user_id = $2", [x.assetId, userId]); }
+    return { ok: true, id: String(list.length) };
+  });
+}
