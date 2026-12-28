@@ -136,6 +136,6 @@ export const isCategory = (x: string | undefined): x is Category => CATEGORIES.s
 /** Checks one row exactly as the add form would. Used for the preview, and again on the server before saving. */
 export function prepareRow(v: Values, ids: { asset: string; tx: string }, c: Omit<Context, 'portfolio'>): Prepared {
   const p = prepareAsset(v, ids, { ...c, portfolio: { assets: [], liabilities: [], transactions: [] } }), t = tr(c.lang);
-  if (v.category === 'savings') return { errors: { category: t(['الشهادات والجمعيات بتتضاف من صفحتها، عشان مواعيدها.', 'Certificates and circles are added from their own page, because of their dates.']) } };
+  if (v.category === 'savings' || v.category === 'lent') return { errors: { category: t(['الشهادات والجمعيات والسلف بتتضاف من صفحتها، عشان مواعيدها.', 'Certificates, circles and loans are added from their own page, because of their dates.']) } };
   return CURRENCIES.some(x => x === v.currency) ? p : { errors: { ...p.errors, currency: t(['العملة دي مش مدعومة.', 'This currency is not supported.']) } };
 }

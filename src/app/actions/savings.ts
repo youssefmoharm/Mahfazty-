@@ -1,10 +1,11 @@
 'use server';
-import { isId, problemText, type Errors, type Values } from '@/lib/entry';
+import { isId, type Errors, type Values } from '@/lib/entry';
 import { readNumber } from '@/lib/format';
 import { shiftDay, today, tr, type Lang } from '@/lib/i18n';
-import { D, calculate, rateOf } from '@/lib/ledger';
+import { D, rateOf } from '@/lib/ledger';
 import { EVERY, PAYS, addMonths, circleState, openCircle, payCircle, receiveCircle, type Certificate, type Circle } from '@/lib/savings';
-import { CURRENCIES, type Asset, type Portfolio, type Tx } from '@/lib/types';
+import { CURRENCIES, type Asset, type Tx } from '@/lib/types';
+import { WRONG_ACCOUNT, broken, cashAccount } from '@/server/accounts';
 import { requirePerson } from '@/server/auth';
 import { LIMIT, change, clean, refuse, type Result } from '@/server/change';
 import { isDay, reader, reload } from '@/server/form';
@@ -13,14 +14,6 @@ import type { Query } from '@/server/db';
 import { addAsset, addTx, loadPlans } from '@/server/records';
 
 const asset = (id: string, name: string, form: 'certificate' | 'circle', currency: Asset['currency'], acquiredOn: string | null): Asset => ({ id, category: 'savings', name, unit: 'money', currency, fineness: null, form, kind: null, location: null, acquiredOn, priceMode: 'manual' });
-/** Refuses anything that would take an account, a holding or a debt below zero on any day. */
-function broken(p: Portfolio, lang: Lang): Result | null {
-  const problem = calculate(p, {}).ledger.problems[0];
-  return problem ? { ok: false, errors: { [problem.assetId && problem.assetId === problem.tx.accountId ? 'accountId' : 'form']: problemText(problem, p, lang) } } : null;
-}
-const cashAccount = (p: Portfolio, id: string | undefined, currency: Asset['currency']) => (id ? p.assets.find(a => a.id === id && a.category === 'cash' && a.currency === currency) : null);
-const WRONG_ACCOUNT = ['اختار حساب بنفس العملة.', 'Choose an account in the same currency.'] as const;
-
 function readTerms(v: Values, r: ReturnType<typeof reader>): Omit<Certificate, 'assetId'> {
   const startsOn = r.day('startsOn'), years = r.whole('years', 1, 10), rates = [r.number('rate1', 100, 3) ?? '0'];
   if (v.steps === 'yes') for (let i = 2; i <= years; i++) rates.push(r.number(`rate${i}`, 100, 3) ?? '0');

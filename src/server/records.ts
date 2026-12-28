@@ -3,7 +3,10 @@ import type { Asset, DayPrices, Liability, Market, MarketSymbol, Portfolio, Snap
 import type { Certificate, Circle, Plans } from '@/lib/savings';
 import type { Goal } from '@/lib/goals';
 import { cairoDay } from '@/lib/i18n';
-import type { DebtPlan, Lease, Reminder, Schedule } from '@/lib/schedule';
+import type { Car, DebtPlan, Lease, Owed, Reminder, Schedule } from '@/lib/schedule';
+import { BLANK, readMix, type Checkup } from '@/lib/checkup';
+import type { Challenge } from '@/lib/challenges';
+import { readItems, type Plan } from '@/lib/plans';
 import { DEFAULTS, type ZakatRules } from '@/lib/zakat';
 import type { Query } from './db';
 
@@ -85,5 +88,20 @@ export async function loadSchedule(q: Query, userId: string): Promise<Schedule> 
     debts: debts.rows.map((d): DebtPlan => ({ liabilityId: d.liability_id, installment: d.installment, rate: d.rate, earlyFee: d.early_fee, startsOn: d.starts_on })),
     leases: leases.rows.map((l): Lease => ({ assetId: l.asset_id, rent: l.rent, every: l.every, increase: l.increase, startsOn: l.starts_on, endsOn: l.ends_on, createdOn: cairoDay(l.created_at) })),
     reminders: reminders.rows.map((r): Reminder => ({ id: r.id, title: r.title, onDate: r.on_date, every: r.every, amount: r.amount, doneUntil: r.done_until })),
+    owed: (await q('select asset_id, due_on from app.owed where user_id = $1 order by due_on nulls last, asset_id', [userId])).rows.map((o): Owed => ({ assetId: o.asset_id, dueOn: o.due_on })),
+    cars: (await q('select * from app.cars where user_id = $1 order by created_at, asset_id', [userId])).rows.map((c): Car => ({ assetId: c.asset_id, licenceOn: c.licence_on, insuranceOn: c.insurance_on, servicedOn: c.serviced_on, serviceEvery: c.service_every })),
+    plans: await loadPlanners(q, userId),
   };
+}
+
+export async function loadCheckup(q: Query, userId: string): Promise<Checkup> {
+  const r = (await q('select * from app.checkup where user_id = $1', [userId])).rows[0];
+  return r ? { monthly: r.monthly, months: r.months, mix: readMix(r.mix), drift: r.drift } : BLANK;
+}
+/** Weddings, schools and seasons. `loadPlans` is about certificates and circles. */
+export async function loadPlanners(q: Query, userId: string): Promise<Plan[]> {
+  return (await q('select * from app.plans where user_id = $1 order by created_at, id', [userId])).rows.map((p): Plan => ({ id: p.id, kind: p.kind, name: p.name, dueOn: p.due_on, saved: p.saved, mine: p.mine, items: readItems(p.items) }));
+}
+export async function loadChallenges(q: Query, userId: string): Promise<Challenge[]> {
+  return (await q('select * from app.challenges where user_id = $1 order by created_at desc, id', [userId])).rows.map((c): Challenge => ({ id: c.id, name: c.name, amount: c.amount, grows: c.grows, weeks: c.weeks, startsOn: c.starts_on, done: c.done }));
 }

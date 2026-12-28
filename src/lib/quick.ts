@@ -134,7 +134,7 @@ export function fill(h: Heard, text: string, p: Portfolio, count: (id: string) =
     case 'value': { const a = thing(); return a ? tx({ type: 'value', assetId: a.id, price: h.amount ?? '' }) : { form: 'none', why: 'asset' }; }
     case 'sell': { const a = thing(); return a && !(a.category === 'cash' && a.currency === 'EGP') ? tx({ type: 'sell', assetId: a.id, quantity: a.unit === 'own' ? h.quantity ?? '100' : h.quantity ?? '', amount: total, currency: h.kind === 'cash' ? 'EGP' : currency, accountId: a.category === 'cash' ? '' : account }) : { form: 'none', why: 'asset' }; }
     case 'buy': {
-      const k = h.kind; if (k === 'savings') return { form: 'none', why: 'savings' }; if (!k) return { form: 'none', why: 'asset' };
+      const k = h.kind; if (k === 'savings' || k === 'lent') return { form: 'none', why: 'savings' }; if (!k) return { form: 'none', why: 'asset' };
       if (k === 'cash' && currency === 'EGP') return fill({ ...h, action: 'deposit', amount: h.amount ?? h.quantity }, text, p, count, today);
       const old = k === 'stocks' || k === 'funds' ? best(held.filter(a => a.category === k))[0] : k === 'cash' ? cash.find(a => a.currency === currency) : undefined;
       if (old && !h.gift) return tx({ type: 'buy', assetId: old.id, quantity: h.quantity ?? '', amount: total, currency: k === 'cash' ? 'EGP' : currency, accountId: k === 'cash' ? '' : account });

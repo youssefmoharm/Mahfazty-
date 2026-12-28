@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { AssetForm } from '@/components/asset-form';
 import { CertificateForm, CircleForm } from '@/components/savings-forms';
 import { CATEGORY } from '@/lib/i18n';
@@ -8,6 +8,8 @@ import { openBook } from '@/server/book';
 export default async function AddAsset({ params, searchParams }: { params: Promise<{ category: string }>; searchParams: Promise<{ kind?: string }> }) {
   const { category: c } = await params, category = CATEGORIES.find(k => k === c);
   if (!category) notFound();
+  // Money lent to someone has its own page, with who has it and when it comes back.
+  if (category === 'lent') redirect('/owed#new');
   const book = await openBook(), { portfolio, market, view, today, totals, f: { t } } = book;
   if (category === 'savings') {
     const circle = (await searchParams).kind === 'circle', accounts = totals.holdings.filter(h => h.asset.category === 'cash').map(h => ({ id: h.asset.id, name: h.asset.name, currency: h.asset.currency }));

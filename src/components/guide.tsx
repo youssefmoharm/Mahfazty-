@@ -18,7 +18,7 @@ const KINDS: [Kind, IconName, Pair, Pair, Values][] = [
   ['gold', 'assets', ['دهب', 'Gold'], ['سبايك أو جنيهات أو مشغولات', 'Bars, coins or jewellery'], { category: 'gold', fineness: '875', form: 'jewellery', gift: 'no' }],
   ['money', 'moves', ['دولار أو عملة تانية', 'Dollars or another currency'], ['كاش أو حساب بالعملة', 'Cash or a currency account'], { category: 'cash', currency: 'USD', gift: 'no' }],
 ];
-const REST: Category[] = ['savings', 'real_estate', 'stocks', 'funds', 'silver', 'other'];
+const REST: Category[] = ['savings', 'real_estate', 'stocks', 'funds', 'silver', 'lent', 'other'];
 const STEPS: Pair[] = [['عندك إيه؟', 'What do you have?'], ['التفاصيل', 'The details'], ['راجع واحفظ', 'Check and save']];
 
 /** The first asset in three short steps. The demo gives its own `keep`, which holds the asset in the page and saves nothing. */

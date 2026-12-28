@@ -1,0 +1,31 @@
+'use client';
+import Link from 'next/link';
+import { compare, EVERY_MONTHS, type Offer } from '@/lib/big-purchase';
+import { formatter, readNumber, type View } from '@/lib/format';
+import { counted, monthsText } from '@/lib/i18n';
+import { D } from '@/lib/ledger';
+import { Input, Line, Pick, Select } from './fields';
+import { useForm } from './savings-forms';
+import { Num } from './ui';
+
+const START = { what: 'car', every: '1' };
+/** Works on this screen only: nothing typed here is sent or kept. */
+export function BigPurchase({ view, today, cash, monthly }: { view: View; today: string; cash: string; monthly: string | null }) {
+  const { t, v, kit } = useForm(view.lang, START, today), f = formatter({ ...view, hide: false }), own = formatter(view), n = (k: string) => new D(readNumber(v[k]) || 0), pounds = t(['جنيه', 'EGP']), money = (x: D) => <><Num>{f.own(x.toDecimalPlaces(0))}</Num> {pounds}</>;
+  const offer: Offer = { cash: n('cash'), down: n('down'), installment: n('installment'), count: Math.trunc(n('count').toNumber()), every: Number(v.every), fees: n('fees'), earns: D.min(n('earns'), 200) }, r = compare(offer), have = new D(cash), home = v.what === 'home';
+  const after = (paid: D) => { const left = have.minus(paid); return left.lt(0) ? <span className="late">{t(['الكاش مش هيكفي، ناقص ', 'Not enough cash, short by '])}<Num>{own.whole(left.abs())}</Num></span> : <><Num>{own.whole(left)}</Num>{monthly ? <span className="s"> {t([`(${f.price(left.div(monthly).toDecimalPlaces(1))} شهر مصروف)`, `(${f.price(left.div(monthly).toDecimalPlaces(1))} months of spending)`])}</span> : null}</>; };
+  return <div className="cols"><div className="stack"><section className="card"><form noValidate onSubmit={e => e.preventDefault()}><div className="fields two">
+      <Pick k="what" kit={kit} label={['بتشتري إيه؟', 'What are you buying?']} options={[['car', t(['عربية', 'A car'])], ['home', t(['شقة', 'An apartment'])], ['other', t(['حاجة تانية', 'Something else'])]]} />
+      <Input k="cash" kit={kit} full label={['السعر لو دفعت كاش', 'Price if you pay it all now']} hint={pounds} /></div>
+      <h3 className="gap">{t(['عرض التقسيط', 'The installment offer'])}</h3><div className="fields two">
+      <Input k="down" kit={kit} label={['المقدم', 'Down payment']} /><Input k="installment" kit={kit} label={['القسط الواحد', 'Each installment']} /><Input k="count" kit={kit} label={['عدد الأقساط', 'Number of installments']} hint={t(home ? ['مثلًا 10 سنين كل 3 شهور = 40 قسط', 'For example, 10 years every 3 months is 40'] : ['مثلًا 5 سنين كل شهر = 60 قسط', 'For example, 5 years every month is 60'])} /><Select k="every" kit={kit} label={['القسط كل قد إيه', 'Paid']} options={EVERY_MONTHS.map(([m, name]) => [String(m), t(name)])} />
+      <Input k="fees" kit={kit} label={['مصاريف إدارية وتأمين (اختياري)', 'Fees and insurance (optional)']} /><Input k="earns" kit={kit} label={['فلوسك بتكسب كام % في السنة؟ (اختياري)', 'What your money earns, % a year (optional)']} hint={t(['مثلًا عائد شهادتك. سيبها فاضية لو الفلوس واقفة.', 'For example your certificate’s rate. Leave it empty if the money sits still.'])} /></div></form></section></div>
+    <div className="stack"><section className="card" aria-live="polite"><h2>{t(['النتيجة', 'The result'])}</h2>{r ? <>
+        <div className="stepbox"><b>{r.saves === 'same' ? t(['الاتنين تقريبًا زي بعض', 'Both cost about the same']) : r.saves === 'cash' ? t(['الكاش أوفر', 'Paying cash costs less']) : t(['التقسيط أوفر', 'Installments cost less'])}</b><p>{r.saves === 'same' ? t(['الفرق أقل من نص في المية من السعر.', 'The difference is under half a percent of the price.']) : <>{t(['الفرق ', 'The difference is '])}{money(r.by)}{offer.earns.gt(0) ? t([' بفلوس النهارده، بعد ما حسبنا اللي فلوسك هتكسبه لو فضلت معاك.', ' in today’s money, counting what your money would earn if you kept it.']) : t(['، من غير حساب أي عائد على فلوسك.', ', with no return counted on your money.'])}</>}</p></div>
+        <dl className="gap"><Line t={t} k={['هتدفع كله بالتقسيط', 'All you pay in installments']}>{money(r.total)}</Line><Line t={t} k={r.extra.lt(0) ? ['أقل من الكاش بـ', 'Less than cash by'] : ['زيادة عن الكاش', 'More than cash by']}>{money(r.extra.abs())}</Line>{r.rate ? <Line t={t} k={['تكلفة التقسيط في السنة', 'What the installments cost a year']}><Num>{f.percent(r.rate.toFixed(4), 1)}</Num></Line> : null}<Line t={t} k={['على مدة', 'Over']}>{r.months % 12 ? t(monthsText(r.months)) : t(counted(r.months / 12, 'سنة', 'سنتين', 'سنين', 'year'))}</Line>{offer.every > 1 ? <Line t={t} k={['يعني في الشهر', 'That is, each month']}>{money(r.monthly)}</Line> : null}</dl>
+        <h3 className="gap">{t(['الكاش اللي هيفضل معاك', 'Cash you keep'])}</h3><dl className="wraps"><Line t={t} k={['لو دفعت كله كاش', 'If you pay it all']}>{after(offer.cash)}</Line><Line t={t} k={['لو دفعت المقدم', 'If you pay the down payment']}>{after(offer.down.plus(offer.fees))}</Line></dl>
+        {monthly ? null : <p className="s">{t(['اكتب مصروفك في ', 'Add your monthly spending in '])}<Link className="link" href="/checkup">{t(['كشف على فلوسك', 'the money check-up'])}</Link>{t(['، وهنقولك ده يكفيك كام شهر.', ' to see how many months that covers.'])}</p>}
+        <div className="act gap"><Link className="btn" href={`/goals/new?${new URLSearchParams({ name: t(home ? ['شقة', 'Apartment'] : v.what === 'car' ? ['عربية', 'Car'] : ['شراء كبير', 'Big purchase']), target: offer.cash.toFixed() })}`}>{t(['حوّش للكاش', 'Save for the full price'])}</Link>{offer.down.gt(0) ? <Link className="btn" href={`/goals/new?${new URLSearchParams({ name: t(home ? ['مقدم الشقة', 'Apartment down payment'] : v.what === 'car' ? ['مقدم العربية', 'Car down payment'] : ['مقدم', 'Down payment']), target: offer.down.plus(offer.fees).toFixed() })}`}>{t(['حوّش للمقدم', 'Save for the down payment'])}</Link> : null}</div>
+      </> : <p className="s">{t(['اكتب سعر الكاش والقسط وعدد الأقساط، والمقارنة هتظهر هنا.', 'Enter the cash price, the installment and how many there are. The comparison appears here.'])}</p>}</section>
+      <p className="s">{t(['دي حسبة على الأرقام اللي كتبتها. راجع العقد، واسأل عن غرامة التأخير والسداد المبكر. اللي بتكتبه هنا مش بيتحفظ.', 'This works only from the figures you typed. Check the contract, and ask about late and early payment. Nothing you type here is kept.'])}</p></div></div>;
+}

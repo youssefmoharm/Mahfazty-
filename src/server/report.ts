@@ -8,7 +8,7 @@ import { openBook } from './book';
 import { openPdf } from './pdf';
 
 const C = { text: '#1A1F23', soft: '#55564F', line: '#E9DFD2', sunken: '#F5EDE3', primary: '#0F4636', accent: '#D4AF6B', good: '#177D49', bad: '#B5371C' };
-const KIND: Record<Category, string> = { real_estate: '#1E5240', gold: '#B58C41', stocks: '#753B48', funds: '#B48A73', cash: '#495311', silver: '#858A86', savings: '#2E7D6B', other: '#8C857A' };
+const KIND: Record<Category, string> = { real_estate: '#1E5240', gold: '#B58C41', stocks: '#753B48', funds: '#B48A73', cash: '#495311', silver: '#858A86', savings: '#2E7D6B', lent: '#A87C2C', other: '#8C857A' };
 const ROWS = 200;
 
 /** The month as a branded PDF, or null when that month has no stored day to report. */

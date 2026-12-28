@@ -8,7 +8,7 @@ export type T = ReturnType<typeof tr>;
 
 export const CATEGORY: Record<Category, Pair> = {
   real_estate: ['عقارات', 'Real estate'], gold: ['ذهب', 'Gold'], silver: ['فضة', 'Silver'], stocks: ['أسهم', 'Stocks'],
-  funds: ['صناديق', 'Funds'], cash: ['نقد', 'Cash'], savings: ['شهادات وجمعيات', 'Certificates and circles'], other: ['أصول تانية', 'Other'],
+  funds: ['صناديق', 'Funds'], cash: ['نقد', 'Cash'], savings: ['شهادات وجمعيات', 'Certificates and circles'], lent: ['فلوس ليك عند حد', 'Money owed to you'], other: ['أصول تانية', 'Other'],
 };
 export const CURRENCY: Record<Currency, Pair> = {
   EGP: ['جنيه', 'EGP'], USD: ['دولار', 'USD'], EUR: ['يورو', 'EUR'], GBP: ['إسترليني', 'GBP'], SAR: ['ريال سعودي', 'SAR'], AED: ['درهم إماراتي', 'AED'], KWD: ['دينار كويتي', 'KWD'],
@@ -52,6 +52,11 @@ export const monthText = (m: string, lang: Lang) => `${MONTHS[lang][Number(m.sli
 export const momentText = (x: string | Date, lang: Lang) => `${dateText(cairoDay(new Date(x)), lang)}${lang === 'ar' ? '، ' : ', '}${new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' }).format(new Date(x)).replace(/\sAM$/, lang === 'ar' ? ' ص' : ' AM').replace(/\sPM$/, lang === 'ar' ? ' م' : ' PM')}`;
 export const today = (now = new Date()) => cairoDay(now);
 export const cairoDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+/** Arabic counts change the word: one month, two months, 3 to 10 months, and singular again after ten. */
+export const counted = (n: number, one: string, two: string, few: string, en: string, many = `${en}s`): Pair => [n === 1 ? one : n === 2 ? two : `${n} ${n >= 3 && n <= 10 ? few : one}`, `${n} ${n === 1 ? en : many}`];
+export const monthsText = (n: number) => counted(n, 'شهر', 'شهرين', 'شهور', 'month');
+export const weeksText = (n: number) => counted(n, 'أسبوع', 'أسبوعين', 'أسابيع', 'week');
+export const daysText = (n: number) => counted(n, 'يوم', 'يومين', 'أيام', 'day');
 export const shiftDay = (d: string, days: number) => new Date(Date.parse(d) + days * 864e5).toISOString().slice(0, 10);
 
 /** Shown before anyone saves anything, and stored word for word with the date they agreed. */

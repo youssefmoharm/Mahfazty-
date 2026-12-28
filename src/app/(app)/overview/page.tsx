@@ -10,6 +10,7 @@ import { Sources } from '@/components/sources';
 import { Allocation, Dot, Gain, Num, TxRow, newest } from '@/components/ui';
 import { Why } from '@/components/why';
 import { SYMBOL_NAME } from '@/lib/alerts';
+import { score } from '@/lib/checkup';
 import { progress } from '@/lib/goals';
 import { CARDS, columns, readHome, type CardKey } from '@/lib/home';
 import { CATEGORY, CURRENCY, dateText, shiftDay, type Pair } from '@/lib/i18n';
@@ -21,7 +22,7 @@ import { openAlerts } from '@/server/alerts';
 import { openBook } from '@/server/book';
 import { asJob, asPerson } from '@/server/db';
 import { openHistory } from '@/server/history';
-import { loadBefore, loadGoals } from '@/server/records';
+import { loadBefore, loadCheckup, loadGoals } from '@/server/records';
 import { openSchedule } from '@/server/schedule';
 import { weeksOf } from '@/server/week';
 
@@ -59,6 +60,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const cards: Record<CardKey, () => React.ReactNode | Promise<React.ReactNode>> = {
     week: () => { const [w] = weeksOf(book, 1); return <>{head('week', '/week', ['التفاصيل', 'Details'])}{w ? <div className="telling">{weekText(w, portfolio, f).map(x => <p key={x}>{x}</p>)}</div> : <p className="s">{totals.missing.length ? t(['فيه أصل من غير سعر، فمش هنقدر نقارن الأسبوع.', 'Something has no price, so this week cannot be compared.']) : t(['أول ملخص هيظهر من تاني يوم، بعد أول سجل يومي.', 'The first summary appears from the second day, after the first daily record.'])}</p>}</>; },
     alerts: async () => { const alerts = await openAlerts(); return <><div className="ghead"><h2>{t(CARDS.alerts.name)}</h2>{alerts.length > 3 ? <Link className="back" href="/alerts">{t([`كل التنبيهات (${alerts.length})`, `See all (${alerts.length})`])}</Link> : null}</div>{alerts.length ? <AlertList list={alerts.slice(0, 3)} t={t} /> : <p className="s">{t(['مفيش حاجة مطلوبة منك.', 'Nothing to do.'])}</p>}</>; },
+    health: async () => { const c = await asPerson(person.id, q => loadCheckup(q, person.id)), s = score(c, totals, f); return <>{head('health', '/checkup', s ? ['التفاصيل', 'Details'] : ['ابدأ', 'Start'])}{s ? <><div className="scorehead"><p className="total"><Num>{s.points}</Num> <span className="s">{t(['من 100', 'out of 100'])}</span></p><b className="s">{t(s.level)}</b></div><div className="meter" role="img" aria-label={t([`${s.points} من 100`, `${s.points} out of 100`])}><i style={{ width: `${s.points}%` }} /></div><p className="s">{t(s.step.text)}</p></> : <p className="s">{t(['سؤال واحد عن مصروفك، وتعرف فلوسك تكفيك كام شهر ودرجتك كام.', 'One question about your spending tells you how many months your money lasts, and your score.'])}</p>}</>; },
     chart: () => <><h2>{t(CARDS.chart.name)}</h2>{points.length ? <Chart points={points} today={today} lang={lang} hide={view.hide} /> : <p className="s">{t(['مفيش يوم مكتمل الأسعار لسه.', 'No day has complete prices yet.'])}</p>}{points.length === 1 ? <p className="s">{t(['بنسجل لقطة كل يوم. الأيام اللي قبل ما تبدأ مش بنخمّنها.', 'One record is kept each day. Days before you started are never guessed.'])}</p> : null}</>,
     split: () => <><h2>{t(CARDS.split.name)}</h2>{totals.totalAssets.gt(0) ? <Allocation totals={totals} /> : <p className="s">{t(['لسه مفيش أصول.', 'No assets yet.'])}</p>}{cats.map(([k, v]) => <div className="row" key={k}><Dot c={k} /><Link href={`/assets?type=${k}`}>{t(CATEGORY[k])}</Link><b><Num>{f.percent(v.div(totals.totalAssets).times(100), 0)}</Num></b><span className="v n" style={{ width: 'auto', minWidth: 80 }}>{f.whole(v)}</span></div>)}</>,
     profit: async () => { const past = await openHistory(); return <>{head('profit', '/analytics', ['شوف التحليلات', 'See analytics'])}<ProfitChart book={book} days={past.days} list={past.all} title={['مكسبك أو خسارتك في كل أصولك', 'Gain or loss on all your assets']} /><p className="s">{t(['كل أصولك مع بعض من يوم ما اشتريتها، بأسعار كل يوم. اللي سعره بإيدك محسوب على آخر سعر كتبته.', 'All your assets together since you bought them, at each day’s prices. The ones you price yourself use the last price you entered.'])}{past.left.length ? ` ${t(['مش محسوب لأن سعر شراه ناقص: ', 'Left out because what you paid is missing: '])}${past.left.map(a => a.name).join(t(['، ', ', ']))}.` : ''}</p></>; },

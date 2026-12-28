@@ -4,6 +4,7 @@ import type { Pair } from './i18n';
 export const CARDS = {
   week: { name: ['ملخص الأسبوع', 'Weekly summary'], text: ['إيه اللي اتغير وليه، في كام جملة', 'What changed and why, in a few sentences'], wide: true, on: true },
   alerts: { name: ['التنبيهات', 'Alerts'], text: ['اللي محتاج منك حاجة', 'What needs something from you'], wide: false, on: true },
+  health: { name: ['كشف على فلوسك', 'Money check-up'], text: ['درجتك، والخطوة الجاية', 'Your score, and the next step'], wide: false, on: true },
   chart: { name: ['صافي ثروتك مع الوقت', 'Net worth over time'], text: ['رسم من السجل اليومي', 'A chart of the daily record'], wide: true, on: true },
   split: { name: ['توزيع أصولك', 'What you own'], text: ['كل نوع بكام من الإجمالي', 'How much of the total each kind is'], wide: false, on: true },
   profit: { name: ['كسبان ولا خسران؟', 'Up or down?'], text: ['مكسبك وخسارتك يوم بيوم', 'Your gain and loss, day by day'], wide: true, on: true },

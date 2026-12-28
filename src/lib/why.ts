@@ -3,7 +3,7 @@ import { SYMBOL_NAME } from './alerts';
 import type { Fmt } from './format';
 import { CATEGORY, CURRENCY, dateText, momentText, type Pair } from './i18n';
 import { D, isPound, rateOf, type Change, type Totals, type Valued } from './ledger';
-import type { Market, MarketPrice, MarketSymbol, Portfolio, Snapshot } from './types';
+import { isSaved, type Market, type MarketPrice, type MarketSymbol, type Portfolio, type Snapshot } from './types';
 
 export interface Why {
   title: string;
@@ -74,7 +74,7 @@ export function whyIncome(x: Facts): Why {
 
 /** The price of one holding, in the words of its own kind. */
 export function whyValue(x: Facts, h: Valued): Why {
-  const { f, market } = x, { t } = f, { asset: a, position: p } = h, pound = isPound(a), saved = a.category === 'savings', cash = a.category === 'cash', whole = a.unit === 'own', sum: [string, string][] = [], coin = t(CURRENCY[a.currency]), base = pricesOf(x, [h]);
+  const { f, market } = x, { t } = f, { asset: a, position: p } = h, pound = isPound(a), saved = isSaved(a), cash = a.category === 'cash', whole = a.unit === 'own', sum: [string, string][] = [], coin = t(CURRENCY[a.currency]), base = pricesOf(x, [h]);
   sum.push([t(pound || saved || cash ? ['الرصيد', 'Balance'] : whole ? ['نصيبك', 'Your share'] : ['الكمية', 'Quantity']), `${f.quantity(a, p.quantity)}${whole ? '' : ` ${f.unitName(a)}`}`]);
   if (h.value !== null && !pound) {
     if (a.unit === 'gram' && h.source === 'market') sum.push([t(['نسبة النقاء', 'Purity']), `${new D(a.fineness ?? 1000).toFixed()} / 1000`]);

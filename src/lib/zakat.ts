@@ -25,12 +25,13 @@ export const SOURCES: [Pair, string][] = [
   [['الحلي للاستعمال الشخصي', 'Jewellery for personal use'], 'https://dar-alifta.org/en/fatwa/details/7733/paying-zakat-on-jewelry'],
   [['الودائع والشهادات', 'Deposits and certificates'], 'https://www.dar-alifta.org/ar/fatwa/details/12354/'],
   [['الأسهم', 'Shares'], 'https://dar-alifta.org/en/fatwa/details/7725/how-can-i-calculate-the-zakat-on-money-invested-in-the-stock-market'],
+  [['الفلوس اللي سلّفتها لحد: فتوى رقم 4399', 'Money you lent: fatwa 4399'], 'https://www.dar-alifta.org/ar/fatwa/details/14460'],
 ];
 /** A lunar year is about 354 days. Paying by the solar year covers its eleven extra days with a slightly higher rate. */
 const YEAR = { lunar: 354, solar: 365 }, RATE = { lunar: '2.5', solar: '2.577' };
 export const rateOfYear = (r: ZakatRules) => RATE[r.year];
-/** Property and other belongings are only counted when they are held to be sold. */
-export const byDefault = (a: Pick<Asset, 'category' | 'form'>, r: ZakatRules) => a.category === 'real_estate' || a.category === 'other' ? false : (a.category === 'gold' || a.category === 'silver') && a.form === 'jewellery' ? r.jewellery : true;
+/** Property and other belongings are only counted when they are held to be sold, and money lent only once it is back. */
+export const byDefault = (a: Pick<Asset, 'category' | 'form'>, r: ZakatRules) => a.category === 'real_estate' || a.category === 'other' || a.category === 'lent' ? false : (a.category === 'gold' || a.category === 'silver') && a.form === 'jewellery' ? r.jewellery : true;
 
 export interface ZakatLine {
   h: Valued; counted: boolean;

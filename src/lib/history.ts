@@ -2,7 +2,7 @@
 // A day without a published price is left out and marked, never filled in from its neighbours.
 import { D, isPound, replay, value, type Ledger } from './ledger';
 import { shiftDay } from './i18n';
-import type { Asset, DayPrices, Market, Portfolio } from './types';
+import { isSaved, type Asset, type DayPrices, type Market, type Portfolio } from './types';
 
 export interface DayPoint {
   date: string;
@@ -53,7 +53,7 @@ export function history(p: Portfolio, days: Map<string, DayPrices['prices']>, ma
     if (isPound(a)) return { value: ZERO, paid: earned.neg(), profit: earned };
     if (pos.cost === null) return null;
     let worth: D | null;
-    if (a.priceMode === 'market' || a.category === 'savings') worth = value(a, pos, m).value;
+    if (a.priceMode === 'market' || isSaved(a)) worth = value(a, pos, m).value;
     else {
       const price = typed.get(a.id)!.filter(x => x.date <= d).at(-1);
       // Before the first price anyone typed, what was paid is the only price there is.
@@ -77,7 +77,7 @@ export function history(p: Portfolio, days: Map<string, DayPrices['prices']>, ma
       if (isPound(a)) continue;
       const list = assets.get(a.id) ?? assets.set(a.id, []).get(a.id)!;
       // A price that is typed is only known on the days it was typed, so nothing is drawn in between.
-      if (a.priceMode === 'manual' && a.category !== 'savings' && d !== today && !txs.some(y => y.assetId === a.id && y.date === d) && !typed.get(a.id)!.some(y => y.date === d)) { holes.add(a.id); continue; }
+      if (a.priceMode === 'manual' && !isSaved(a) && d !== today && !txs.some(y => y.assetId === a.id && y.date === d) && !typed.get(a.id)!.some(y => y.date === d)) { holes.add(a.id); continue; }
       list.push({ date: d, ...x, gap: list.length > 0 && holes.delete(a.id) }); holes.delete(a.id);
     }
     if (!any) continue;

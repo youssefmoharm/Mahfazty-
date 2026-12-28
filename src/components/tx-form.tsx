@@ -7,7 +7,7 @@ import { USES_ACCOUNT, cashOf, currencyFor, prepareTx, valuesOf, type Errors, ty
 import { formatter, type View } from '@/lib/format';
 import { CURRENCY, TYPE, dateText, priceName, tr, type Pair } from '@/lib/i18n';
 import { calculate, isPound, rateOf, type Totals } from '@/lib/ledger';
-import { CURRENCIES, TX_TYPES, type Asset, type Market, type Portfolio, type Tx, type TxType } from '@/lib/types';
+import { CURRENCIES, TX_TYPES, isSaved, type Asset, type Market, type Portfolio, type Tx, type TxType } from '@/lib/types';
 import { Input, Line, Pick, Select, focusError, type FieldKit } from './fields';
 import { PurchaseFields, PurchaseLines, useDay } from './purchase';
 import { Gain, Num } from './ui';
@@ -18,7 +18,7 @@ interface Props { portfolio: Portfolio; market: Market; view: View; today: strin
 function choices(type: TxType, p: Portfolio, now: Totals): Asset[] {
   const pos = (a: Asset) => now.ledger.positions.get(a.id)!, seen = p.assets.filter(a => pos(a).count > 0), held = seen.filter(a => pos(a).quantity.gt(0) || a.category === 'cash');
   // Property goes last: it is the least likely thing to trade.
-  const things = [...(type === 'buy' ? seen : held)].filter(a => !isPound(a) && (type === 'sell' || a.category !== 'savings')).sort((a, b) => Number(a.unit === 'own') - Number(b.unit === 'own'));
+  const things = [...(type === 'buy' ? seen : held)].filter(a => !isPound(a) && (type === 'sell' || !isSaved(a))).sort((a, b) => Number(a.unit === 'own') - Number(b.unit === 'own'));
   if (type === 'deposit' || type === 'withdraw' || type === 'transfer') return seen.filter(a => a.category === 'cash');
   return type === 'interest' || type === 'fee' ? held : things;
 }
@@ -37,14 +37,14 @@ function settle(v: Values, p: Portfolio, now: Totals, market: Market, editing: b
   if (out.accountId === undefined || (out.accountId && !accounts.some(a => a.id === out.accountId))) {
     out.accountId = type === 'borrow' ? '' : type === 'interest' && from?.category === 'cash' ? from.id : accounts.find(isPound)?.id ?? accounts[0]?.id ?? '';
   }
-  if (!editing && from?.category === 'savings' && !out.accountId) out.currency = from.currency;
+  if (!editing && from && isSaved(from) && !out.accountId) out.currency = from.currency;
   const { currency } = currencyFor(type, out, p);
   if (out.rateFor !== currency) { out.rate = editing && !out.rateFor ? out.rate ?? '' : currency === 'EGP' ? '' : rateOf(currency, market)?.toFixed() ?? ''; out.rateFor = currency; }
   return out;
 }
 function accountsFor(type: TxType, v: Values, p: Portfolio, now: Totals) {
   const debt = type === 'repay' ? p.liabilities.find(l => l.id === v.liabilityId) : undefined, saved = p.assets.find(a => a.id === v.assetId);
-  return cashOf(p, now).filter(a => (!debt || a.currency === debt.currency) && (saved?.category !== 'savings' || a.currency === saved.currency) && !((type === 'buy' || type === 'sell') && a.id === v.assetId));
+  return cashOf(p, now).filter(a => (!debt || a.currency === debt.currency) && (!saved || !isSaved(saved) || a.currency === saved.currency) && !((type === 'buy' || type === 'sell') && a.id === v.assetId));
 }
 const ACCOUNT: Partial<Record<TxType, [Pair, Pair]>> = {
   buy: [['دفعت من', 'Paid from'], ['فلوس من برّه محفظتك', 'Money from outside your portfolio']], sell: [['الفلوس راحت على', 'Money went to'], ['برّه محفظتك', 'Outside your portfolio']],
@@ -88,9 +88,9 @@ export function TxForm({ portfolio, market, view, today, start, editing, lockTyp
     {ASSET_LABEL[type] && !(lockType && asset) ? <Select k="assetId" kit={kit} full={type !== 'transfer'} label={ASSET_LABEL[type]!} options={names(asset && !list.includes(asset) ? [asset, ...list] : list)} /> : null}
     {type === 'transfer' ? <Select k="toAssetId" kit={kit} label={['إلى', 'To']} options={names(cashOf(portfolio, now).filter(a => a.id !== v.assetId && a.currency === asset?.currency))} /> : null}
     {['open', 'buy', 'sell'].includes(type) ? <Input k="quantity" kit={kit} label={quantityLabel} hint={type === 'sell' && asset && holding ? <>{t(['معاك', 'You hold'])} <Num>{f.quantity(asset, holding.quantity)}</Num> {f.unitName(asset)}</> : asset ? f.unitName(asset) : undefined} /> : null}
-    {(type === 'value' || type === 'open') && asset && !isPound(asset) && asset.category !== 'savings' ? <Input k="price" kit={kit} label={priceName(asset)} hint={asset.category === 'cash' ? undefined : t(CURRENCY[asset.currency])} /> : null}
-    {type === 'open' && asset?.category === 'savings' && asset.currency !== 'EGP' ? <Input k="cost" kit={kit} label={['دفعت فيها كام بالجنيه', 'What it cost, in pounds']} /> : null}
-    {type === 'open' && asset && !isPound(asset) && asset.category !== 'savings' ? <PurchaseFields {...{ kit, asset, day, f }} before={editing} /> : null}
+    {(type === 'value' || type === 'open') && asset && !isPound(asset) && !isSaved(asset) ? <Input k="price" kit={kit} label={priceName(asset)} hint={asset.category === 'cash' ? undefined : t(CURRENCY[asset.currency])} /> : null}
+    {type === 'open' && asset && isSaved(asset) && asset.currency !== 'EGP' ? <Input k="cost" kit={kit} label={['دفعت فيها كام بالجنيه', 'What it cost, in pounds']} /> : null}
+    {type === 'open' && asset && !isPound(asset) && !isSaved(asset) ? <PurchaseFields {...{ kit, asset, day, f }} before={editing} /> : null}
     {type !== 'value' && type !== 'open' ? <Input k="amount" kit={kit} label={type === 'repay' ? ['اللي بيخصم من الأصل', 'Amount off the balance'] : type === 'borrow' ? ['المبلغ المتبقي عليك', 'Amount you owe'] : type === 'buy' || type === 'sell' ? ['المبلغ كله', 'Total amount'] : ['المبلغ', 'Amount']} hint={<>{money}{type === 'buy' ? t(['، من غير المصاريف', ', without fees']) : type === 'sell' ? t(['، قبل خصم المصاريف', ', before fees']) : ''}</>} /> : null}
     {accountField ? <Select k="accountId" kit={kit} full label={accountField[0]} options={[...names(accounts), ['', t(accountField[1])]]} /> : null}
     {USES_ACCOUNT.includes(type) && !fixed && !(editing && type === 'borrow') ? <Select k="currency" kit={kit} label={['العملة', 'Currency']} options={CURRENCIES.map(c => [c, t(CURRENCY[c])])} /> : null}
