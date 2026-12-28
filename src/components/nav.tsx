@@ -12,7 +12,7 @@ const ITEMS: Record<string, [Pair, IconName]> = {
 const MENU: [Pair | null, string[]][] = [[['محفظتك', 'Your portfolio'], ['/overview', '/assets', '/transactions']], [['تابع وافهم', 'Follow and understand'], ['/markets', '/analytics']], [['يساعدك', 'Helpers'], ['/assistant', '/tools']], [null, ['/settings']]];
 const MORE = ['/transactions', '/markets', '/analytics', '/settings'];
 /** Pages reached from the tools page. */
-const INSIDE = ['/zakat', '/goals', '/inflation', '/report', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy', '/week'];
+const INSIDE = ['/zakat', '/goals', '/inflation', '/report', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy', '/week', '/checkup', '/purchase', '/plans', '/owed', '/cars', '/challenges', '/learn', '/year', '/telegram'];
 const opens = (path: string, href: string, phone?: boolean) => [href, ...(href === '/markets' ? ['/prices'] : []), ...(href === '/tools' ? [...INSIDE, ...(phone ? MORE : [])] : [])].some(h => path === h || path.startsWith(`${h}/`));
 
 function Item({ href, lang, path, phone }: { href: string; lang: Lang; path: string; phone?: boolean }) {
@@ -45,6 +45,7 @@ const ADD: [string, IconName, Pair, Pair][] = [
   ['/assets/new', 'assets', ['أصل جديد', 'New asset'], ['دهب، نقد، شهادة، عقار، أسهم…', 'Gold, cash, certificate, property, shares…']],
   ['/transactions/new', 'moves', ['معاملة', 'Transaction'], ['شرا، بيع، إيداع، سحب أو تحويل', 'Buy, sell, deposit, withdraw or transfer']],
   ['/transactions/new?type=borrow', 'debt', ['التزام عليك', 'Liability'], ['قرض أو قسط أو دين', 'A loan, installments or a debt']],
+  ['/owed#new', 'hand', ['فلوس ليك عند حد', 'Money owed to you'], ['سلّفت حد، وهيرجّعها إمتى', 'You lent someone, and when it is due']],
   ['/import', 'import', ['من ملف Excel', 'From an Excel file'], ['كل أصولك مرة واحدة', 'All your assets at once']],
 ];
 /** The one place to record anything, open from every page. */

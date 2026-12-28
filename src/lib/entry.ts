@@ -3,7 +3,7 @@
 import { calculate, D, isPound, priceOn, rateOf, type Problem, type Totals } from './ledger';
 import { FORM, dateText, formsOf, purityName, PURITY, tr, CURRENCY, type Lang, type Pair } from './i18n';
 import { digits, readNumber } from './format';
-import { CATEGORIES, CURRENCIES, TX_TYPES, type Asset, type Category, type Currency, type DayPrices, type Liability, type Market, type Portfolio, type Tx, type TxType } from './types';
+import { CATEGORIES, CURRENCIES, TX_TYPES, isSaved, type Asset, type Category, type Currency, type DayPrices, type Liability, type Market, type Portfolio, type Tx, type TxType } from './types';
 
 export type Values = Record<string, string>;
 export type Errors = Record<string, string>;
@@ -81,7 +81,7 @@ function readPurchase(r: ReturnType<typeof reader>, v: Values, c: Context, asset
 /** Turns the answers into a new asset and its first transaction. */
 export function prepareAsset(v: Values, ids: { asset: string; tx: string }, c: Context): Prepared {
   const r = reader(v, c), { errors, t } = r, category = CATEGORIES.find(k => k === v.category) as Category | undefined;
-  if (!category || category === 'savings') return { errors: { category: t(['اختار نوع الأصل.', 'Choose what kind of asset it is.']) } };
+  if (!category || category === 'savings' || category === 'lent') return { errors: { category: t(['اختار نوع الأصل.', 'Choose what kind of asset it is.']) } };
   const metal = category === 'gold' || category === 'silver', whole = category === 'real_estate' || category === 'other';
   const currency = metal || whole ? 'EGP' : r.currency('currency'), typed = r.text('name');
   const asset: Asset = {
@@ -164,7 +164,7 @@ export function prepareTx(v: Values, ids: { tx: string; liability: string }, c: 
   else x.assetId = asset.id;
 
   if (asset && ['deposit', 'withdraw', 'transfer'].includes(type) && asset.category !== 'cash') errors.assetId = t(['اختار حساب نقدي.', 'Choose a cash account.']);
-  if (asset?.category === 'savings' && (type === 'value' || type === 'dividend' || (type === 'buy' && !editing))) errors.assetId = t(['الشهادات والجمعيات بتتسجل من صفحتها.', 'Certificates and circles are recorded from their own page.']);
+  if (asset && isSaved(asset) && (type === 'value' || type === 'dividend' || (type === 'buy' && !editing))) errors.assetId = t(['الشهادات والجمعيات والسلف بتتسجل من صفحتها.', 'Certificates, circles and loans are recorded from their own page.']);
   if (asset && ['buy', 'sell', 'value'].includes(type) && isPound(asset)) errors.assetId = t(['الجنيه بيتسجل إيداع أو سحب.', 'Pounds are recorded as a deposit or a withdrawal.']);
   if (type === 'transfer') {
     const to = find(v.toAssetId);
@@ -177,7 +177,7 @@ export function prepareTx(v: Values, ids: { tx: string; liability: string }, c: 
   }
 
   if (type === 'open' || type === 'value') {
-    const saved = asset?.category === 'savings';
+    const saved = !!asset && isSaved(asset);
     x.price = asset && (saved || isPound(asset)) ? '1' : r.number('price', 6);
     if (type === 'open' && saved) x.cost = asset.currency === 'EGP' ? x.quantity : r.number('cost', 2);
     else if (type === 'open' && asset && !isPound(asset)) { bought = { ...asset }; readPurchase(r, v, c, bought, x); }

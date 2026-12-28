@@ -4,10 +4,10 @@ import { CATEGORY, CURRENCY, TYPE, dateText, priceName, type Pair } from '@/lib/
 import type { Fmt } from '@/lib/format';
 import { TYPED_DAYS, daysSince, isFresh } from '@/lib/alerts';
 import { D, isPound, type Totals, type Valued } from '@/lib/ledger';
-import type { Category, Portfolio, Tx } from '@/lib/types';
+import { isSaved, type Category, type Portfolio, type Tx } from '@/lib/types';
 
 export const PAINT: Record<Category, string> = {
-  real_estate: 'var(--chart-real-estate)', gold: 'var(--chart-gold)', stocks: 'var(--chart-stocks)', funds: 'var(--chart-funds)', cash: 'var(--chart-cash)', silver: 'var(--chart-silver)', savings: 'var(--information)',
+  real_estate: 'var(--chart-real-estate)', gold: 'var(--chart-gold)', stocks: 'var(--chart-stocks)', funds: 'var(--chart-funds)', cash: 'var(--chart-cash)', silver: 'var(--chart-silver)', savings: 'var(--information)', lent: 'var(--chart-net-worth)',
   other: 'repeating-linear-gradient(45deg,var(--text-muted) 0 2px,var(--surface) 2px 5px)',
 };
 export const Dot = ({ c }: { c: Category }) => <i className="dot" style={{ background: PAINT[c] }} />;
@@ -60,11 +60,12 @@ const nameOf = (p: Portfolio, id: string | null) => p.assets.find(a => a.id === 
 const SAVED: Record<string, Partial<Record<Tx['type'], Pair>>> = {
   certificate: { open: ['شهادة عندك', 'Certificate you had'], buy: ['ربط شهادة', 'Certificate opened'], sell: ['صرف شهادة', 'Certificate cashed in'], interest: ['عائد شهادة', 'Certificate interest'] },
   circle: { open: ['أقساط جمعية مدفوعة', 'Circle payments so far'], buy: ['قسط جمعية', 'Circle payment'], sell: ['قبض جمعية', 'Circle turn received'] },
+  lent: { open: ['سلفة عند حد', 'Money lent earlier'], buy: ['سلّفت', 'Lent'], sell: ['رجعلك من', 'Paid back by'] },
 };
 const PROPERTY: Partial<Record<Tx['type'], Pair>> = { dividend: ['إيجار', 'Rent'], fee: ['مصاريف عقار', 'Property expense'] };
 export function typeName(x: Tx, p: Portfolio): Pair {
   const a = p.assets.find(y => y.id === x.assetId);
-  return (a?.category === 'savings' ? SAVED[a.form ?? '']?.[x.type] : a?.category === 'real_estate' ? PROPERTY[x.type] : undefined) ?? TYPE[x.type];
+  return (a && isSaved(a) ? SAVED[a.form ?? 'lent']?.[x.type] : a?.category === 'real_estate' ? PROPERTY[x.type] : undefined) ?? TYPE[x.type];
 }
 export const txTitle = (x: Tx, p: Portfolio, f: Fmt) => `${f.t(typeName(x, p))}: ${x.liabilityId ? p.liabilities.find(l => l.id === x.liabilityId)?.name : nameOf(p, x.assetId)}`;
 export function txAmount(x: Tx, p: Portfolio, f: Fmt): string {

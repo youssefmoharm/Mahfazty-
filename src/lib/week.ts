@@ -42,7 +42,7 @@ export function heldCurrency(p: Portfolio, category: Category): MarketSymbol | n
 }
 function reason(m: Mover, w: Week, p: Portfolio, f: Fmt): Pair {
   if (m.income.gt(0) && m.income.gte(m.gain.abs().div(2))) return [' من أرباح أو عوائد استلمتها', ', from income you received'];
-  const s = SYMBOL[m.category] ?? (m.category === 'cash' || m.category === 'savings' ? heldCurrency(p, m.category) : null), a = s && w.from.prices[s], b = s && w.to.prices[s];
+  const s = SYMBOL[m.category] ?? (m.category === 'cash' || m.category === 'savings' || m.category === 'lent' ? heldCurrency(p, m.category) : null), a = s && w.from.prices[s], b = s && w.to.prices[s];
   if (s && a && b) {
     const move = new D(b).div(a).minus(1).times(100);
     // Only a price that moved the same way explains the change.

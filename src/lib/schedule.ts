@@ -2,6 +2,7 @@
 // put on one calendar. What was paid or received is always read from the transactions. No database or screen code here.
 import type { Alert } from './alerts';
 import { shiftDay, tr, type Lang, type Pair } from './i18n';
+import type { Plan } from './plans';
 import { D } from './ledger';
 import { addMonths, cashIn, certificateState, circleState, payDay, payouts, recordInterest, type Plans } from './savings';
 import type { Currency, Portfolio, Tx } from './types';
@@ -9,7 +10,14 @@ import type { Currency, Portfolio, Tx } from './types';
 export interface DebtPlan { liabilityId: string; installment: string; /** Percent a year on what is left; 0 when the installments already hold the interest. */ rate: string; /** Percent the lender takes for paying early. */ earlyFee: string; /** The first payment this plan covers. */ startsOn: string }
 export interface Lease { assetId: string; rent: string; every: 1 | 3 | 6 | 12; /** Percent added each year. */ increase: string; startsOn: string; endsOn: string | null; createdOn: string }
 export interface Reminder { id: string; title: string; onDate: string; every: 0 | 1 | 3 | 6 | 12; amount: string | null; doneUntil: string | null }
-export interface Schedule { debts: DebtPlan[]; leases: Lease[]; reminders: Reminder[] }
+/** Money lent to someone. The amount and the person's name are the asset itself. */
+export interface Owed { assetId: string; dueOn: string | null }
+export interface Car { assetId: string; licenceOn: string | null; insuranceOn: string | null; servicedOn: string | null; /** Months between two services. */ serviceEvery: number | null }
+export interface Schedule { debts: DebtPlan[]; leases: Lease[]; reminders: Reminder[]; owed?: Owed[]; cars?: Car[]; plans?: Plan[] }
+export const CAR_DATES = { licence: ['رخصة', 'licence'], insurance: ['تأمين', 'insurance'], service: ['صيانة', 'service'] } as const satisfies Record<string, Pair>;
+export type CarDate = keyof typeof CAR_DATES;
+/** The next day each paper or service of a car needs something. */
+export const carDates = (c: Car): { what: CarDate; date: string }[] => ([['licence', c.licenceOn], ['insurance', c.insuranceOn], ['service', c.servicedOn && c.serviceEvery ? addMonths(c.servicedOn, c.serviceEvery) : null]] as const).flatMap(([what, date]) => (date ? [{ what, date }] : [])).sort((a, b) => a.date.localeCompare(b.date));
 export const REPEATS: [number, Pair][] = [[0, ['مرة واحدة', 'Once']], [1, ['كل شهر', 'Every month']], [3, ['كل 3 شهور', 'Every 3 months']], [6, ['كل 6 شهور', 'Every 6 months']], [12, ['كل سنة', 'Every year']]];
 
 const ZERO = new D(0), live = (p: Portfolio) => p.transactions.filter(x => !x.deletedAt), cents = (x: D) => x.toDecimalPlaces(2);
@@ -69,11 +77,14 @@ export function reminderDays(r: Reminder, today: string, until: string): { due: 
   return { due, coming };
 }
 
-export type Kind = 'interest' | 'matures' | 'circle' | 'turn' | 'debt' | 'rent' | 'own';
+export type Kind = 'interest' | 'matures' | 'circle' | 'turn' | 'debt' | 'rent' | 'own' | 'owed' | 'car' | 'plan';
 export interface Event { key: string; kind: Kind; date: string; title: Pair; amount: D | null; currency: Currency; /** 1 for money coming in, −1 for money going out. */ way: 1 | -1 | 0; /** Its day has come and nobody recorded it. */ late: boolean; href: string; record: string | null; own?: string }
 const link = (x: Record<string, string>) => `/transactions/new?${new URLSearchParams(x)}`;
 export const recordRent = (id: string, x: { date: string; amount: D }) => link({ type: 'dividend', asset: id, amount: x.amount.toFixed(), date: x.date });
 export const recordDebt = (id: string, r: Row) => link({ type: 'repay', debt: id, amount: r.principal.toFixed(), ...(r.interest.gt(0) ? { fee: r.interest.toFixed() } : {}), date: r.date });
+
+/** What is still held of an asset, from its own transactions. */
+const heldOf = (p: Portfolio, id: string) => live(p).filter(x => x.assetId === id).reduce((n, x) => (x.type === 'open' || x.type === 'buy' ? n.plus(x.quantity!) : x.type === 'sell' ? n.minus(x.quantity!) : n), ZERO);
 
 /** Everything with a date from today to `until`, and before it whatever still waits to be recorded. */
 export function events(s: Schedule, plans: Plans, p: Portfolio, balances: (id: string) => D, today: string, until: string): Event[] {
@@ -100,18 +111,32 @@ export function events(s: Schedule, plans: Plans, p: Portfolio, balances: (id: s
     for (const x of st.late) add({ ...base, date: x.date, amount: x.amount, late: true, record: recordRent(a.id, x) });
     if (st.next) for (let i = 0; i < 1200; i++) { const date = addMonths(l.startsOn, i * l.every); if (date > until || (l.endsOn && date >= l.endsOn)) break; if (date >= st.next.date) add({ ...base, date, amount: rentOn(l, i), late: false, record: null }); }
   }
+  for (const o of s.owed ?? []) {
+    const a = asset(o.assetId); if (!a || !o.dueOn) continue; const left = heldOf(p, a.id);
+    if (left.gt(0)) add({ kind: 'owed', date: o.dueOn, amount: left, currency: a.currency, way: 1, late: o.dueOn <= today, title: [`فلوسك عند ${a.name}`, `Money from ${a.name}`], href: `/owed/${a.id}`, record: o.dueOn <= today ? `/owed/${a.id}` : null });
+  }
+  for (const c of s.cars ?? []) {
+    const a = asset(c.assetId); if (!a || !heldOf(p, a.id).gt(0)) continue;
+    for (const { what, date } of carDates(c)) add({ kind: 'car', date, amount: null, currency: 'EGP', way: 0, late: date <= today, title: [`${CAR_DATES[what][0]} ${a.name}`, `${a.name} ${CAR_DATES[what][1]}`], href: `/cars#${a.id}`, record: null, own: `${a.id}-${what}` });
+  }
+  for (const x of s.plans ?? []) for (const i of x.items) {
+    const left = new D(i.planned).minus(i.paid);
+    if (i.dueOn && left.gt(0)) add({ kind: 'plan', date: i.dueOn, amount: left, currency: 'EGP', way: -1, late: i.dueOn <= today, title: [`${i.name} (${x.name})`, `${i.name} (${x.name})`], href: `/plans/${x.id}`, record: null, own: i.id });
+  }
   for (const r of s.reminders) { const { due, coming } = reminderDays(r, today, until), base = { kind: 'own' as const, amount: r.amount ? new D(r.amount) : null, currency: 'EGP' as const, way: 0 as const, title: [r.title, r.title] as Pair, href: '/calendar', record: null, own: r.id }; if (due) add({ ...base, date: due, late: true }); for (const date of coming) add({ ...base, date, late: false }); }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
 }
 
-/** Installments, rent and reminders that need the person now. Certificates and circles have alerts of their own. */
+/** Papers take time to renew, so a car's dates are mentioned two weeks ahead and everything else three days. */
+export const AHEAD = 14;
+/** What on the calendar needs the person now. Certificates and circles have alerts of their own. */
 export function scheduleAlerts(list: Event[], today: string): Alert[] {
-  const out: Alert[] = [], soon = shiftDay(today, 3), seen = new Set<string>();
+  const out: Alert[] = [], soon = shiftDay(today, 3), early = shiftDay(today, AHEAD), seen = new Set<string>();
   for (const e of list) {
-    if (!['debt', 'rent', 'own'].includes(e.kind) || e.date > soon) continue;
+    if (!['debt', 'rent', 'own', 'owed', 'car', 'plan'].includes(e.kind) || e.date > (e.kind === 'car' ? early : soon)) continue;
     const who = `${e.kind}-${e.own ?? e.title[1]}-${e.late}`; if (seen.has(who)) continue; seen.add(who);
     const days = Math.round((Date.parse(e.date) - Date.parse(today)) / 864e5);
-    out.push({ key: e.key, tone: e.late && e.kind !== 'own' ? 'warning' : 'information', title: e.title, text: e.kind === 'own' ? (days < 1 ? ['ميعاده جه.', 'Its day has come.'] : ['ميعاده قرّب.', 'Coming up.']) : e.late ? ['ميعاده جه ولسه ما اتسجلش.', 'It was due and is not recorded yet.'] : days === 1 ? ['ميعاده بكرة.', 'Due tomorrow.'] : [`فاضل عليه ${days} يوم.`, `Due in ${days} days.`], href: e.record ?? '/calendar', action: e.record ? ['سجّله', 'Record it'] : ['افتح الأجندة', 'Open the calendar'] });
+    out.push({ key: e.key, tone: e.late && e.kind !== 'own' && e.kind !== 'owed' ? 'warning' : 'information', title: e.title, text: e.kind === 'own' ? (days < 1 ? ['ميعاده جه.', 'Its day has come.'] : ['ميعاده قرّب.', 'Coming up.']) : e.late && e.kind === 'car' ? ['ميعادها جه. لو خلصت، حدّث التاريخ.', 'It is due. If it is done, update the date.'] : e.late && e.kind === 'plan' ? ['ميعاده جه. لو دفعته، اكتبه في الخطة.', 'It is due. If you paid it, note it in the plan.'] : e.late && e.kind === 'owed' ? ['ميعاد رجوعها جه.', 'It was due back.'] : e.late ? ['ميعاده جه ولسه ما اتسجلش.', 'It was due and is not recorded yet.'] : days === 1 ? ['ميعاده بكرة.', 'Due tomorrow.'] : [`فاضل عليه ${days} يوم.`, `Due in ${days} days.`], href: e.record ?? (e.kind === 'car' || e.kind === 'plan' || e.kind === 'owed' ? e.href : '/calendar'), action: e.kind === 'car' || e.kind === 'plan' || e.kind === 'owed' ? ['افتحها', 'Open it'] : e.record ? ['سجّله', 'Record it'] : ['افتح الأجندة', 'Open the calendar'] });
   }
   return out;
 }

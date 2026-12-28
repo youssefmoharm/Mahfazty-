@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { after } from 'next/server';
 import { Suspense } from 'react';
+import { Counter } from '@/components/counter';
 import { Live } from '@/components/live';
 import { Icon } from '@/components/icons';
 import { Feedback } from '@/components/feedback';
@@ -46,7 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </main>
         </div>
         <nav className="tabs" aria-label={t('الأقسام', 'Sections')}><TabBar lang={lang} /></nav>
-        <Live /><Suspense><Moving /></Suspense><Type lang={lang} />
+        <Live /><Counter /><Suspense><Moving /></Suspense><Type lang={lang} />
       </body>
     </html>
   );

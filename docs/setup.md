@@ -107,6 +107,25 @@ and transaction notes are never sent. The model only reads, through four tools i
 sentence with a figure that neither the app nor the person gave is held back. Conversations and memories are private to their owner, are never
 shared in the family view, and are part of the export, the encrypted backups and account deletion.
 
+## Telegram bot
+
+Free, and off until it has a token.
+
+1. In Telegram, message @BotFather, send `/newbot`, and choose a name and a username.
+2. Set the token it gives as `TELEGRAM_BOT_TOKEN` in Vercel (Production), and redeploy. Never put it in a chat or a file.
+3. Sign in as someone in `OWNER_EMAILS`, open `/telegram` and press "Turn the bot on". That gives Telegram the address
+   `SITE_URL/api/telegram` and a secret made from the token; a message without that secret gets a 404.
+
+Each person then agrees that messages and amounts pass through Telegram, and opens a link that works once, for 15 minutes. The bot reads
+sentences with the same rules as fast entry, never with a model, shows what it understood, and records only after a tap on Save. It answers in
+private chats only and respects hidden amounts. To replace a leaked token, use `/revoke` in BotFather, set the new one, redeploy and press the
+button again.
+
+## Usage counts
+
+`/insights` shows the people in `OWNER_EMAILS` which pages are opened, by week. The table `app.usage` holds a day, a page's name, how often it
+was opened and on how many devices. It has no person, no record and no amount. A browser that asks not to be tracked is not counted.
+
 ## Fast entry, import and the inheritance file
 
 A sentence on `/quick` is first read by the rules in `src/lib/quick.ts`, in the browser. Only when they can't finish it, and only after the

@@ -20,18 +20,22 @@ export function clean(v: unknown): Values {
 }
 
 /** Runs one change at a time for each person, so two tabs can never spend the same money twice. */
-export async function change(work: (c: { q: Query; userId: string; lang: Lang; portfolio: Portfolio; market: Market }) => Promise<Result>): Promise<Result> {
-  const { id: userId, profile } = await requirePerson();
+export type Change = { q: Query; userId: string; lang: Lang; portfolio: Portfolio; market: Market };
+export async function change(work: (c: Change) => Promise<Result>): Promise<Result> {
+  const { id, profile } = await requirePerson(); return changeOf(id, profile.lang, work);
+}
+/** The same for someone the server already knows, such as a linked Telegram chat. Never pass an id that came from a browser. */
+export async function changeOf(userId: string, lang: Lang, work: (c: Change) => Promise<Result>): Promise<Result> {
   try {
     const r = await asPerson(userId, async q => {
       await q('select pg_advisory_xact_lock(hashtextextended($1, 0))', [userId]);
-      return work({ q, userId, lang: profile.lang, portfolio: await loadPortfolio(q, userId), market: await loadMarket(q) });
+      return work({ q, userId, lang, portfolio: await loadPortfolio(q, userId), market: await loadMarket(q) });
     });
     // An older purchase date needs older prices for its chart.
     if (r.ok) { revalidatePath('/', 'layout'); after(() => fillDays().catch(e => console.error('Past prices were not filled', e instanceof Error ? e.message : e))); }
     return r;
   } catch (e) {
     console.error('A change was not saved', e instanceof Error ? e.message : e);
-    return refuse(profile.lang, 'ماقدرناش نحفظ، ومفيش حاجة اتغيرت. جرّب تاني.', 'This could not be saved, and nothing changed. Try again.');
+    return refuse(lang, 'ماقدرناش نحفظ، ومفيش حاجة اتغيرت. جرّب تاني.', 'This could not be saved, and nothing changed. Try again.');
   }
 }

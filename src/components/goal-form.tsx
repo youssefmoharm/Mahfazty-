@@ -9,9 +9,9 @@ import { Problem, useAction } from './buttons';
 import { Input, Select } from './fields';
 import { Bad, useForm } from './savings-forms';
 
-export function GoalForm({ lang, today, assets, goal }: { lang: Lang; today: string; assets: { id: string; name: string; value: string }[]; goal?: Goal }) {
-  const [id] = useState(() => goal?.id ?? crypto.randomUUID()), [picked, pick] = useState(goal?.assets ?? []);
-  const { t, router, v, kit, errors, pending, send } = useForm(lang, { name: goal?.name ?? '', target: goal ? new D(goal.target).toFixed() : '', currency: goal?.currency ?? 'EGP', dueOn: goal?.dueOn ?? '' }, today);
+export function GoalForm({ lang, today, assets, goal, start }: { lang: Lang; today: string; assets: { id: string; name: string; value: string }[]; goal?: Goal; start?: { name: string; target: string; assets: string[] } }) {
+  const [id] = useState(() => goal?.id ?? crypto.randomUUID()), [picked, pick] = useState(goal?.assets ?? start?.assets ?? []);
+  const { t, router, v, kit, errors, pending, send } = useForm(lang, { name: goal?.name ?? start?.name ?? '', target: goal ? new D(goal.target).toFixed() : start?.target ?? '', currency: goal?.currency ?? 'EGP', dueOn: goal?.dueOn ?? '' }, today);
   return <form noValidate onSubmit={e => { e.preventDefault(); send(() => saveGoal(v, id, picked), () => { router.push('/goals'); router.refresh(); }); }}>
     <div className="fields two">
       <Input k="name" kit={kit} kind="text" full label={['الهدف', 'Goal']} hint={t(['مثلًا: عربية، أو مقدم شقة', 'For example: a car, or a down payment'])} />

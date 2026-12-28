@@ -6,7 +6,8 @@ import type { DayPrices } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
 import { LIMIT, change, clean, refuse, type Result } from '@/server/change';
 import { pricesOf } from '@/server/day-prices';
-import { addAsset, addTx, changeTx } from '@/server/records';
+import { addTx } from '@/server/records';
+import { writeAsset, writeTx } from '@/server/entries';
 
 const failed = (p: Prepared): Result => ({ ok: false, errors: Object.keys(p.errors).length ? p.errors : { form: '—' } });
 
@@ -19,36 +20,19 @@ export async function pricesOn(date: unknown): Promise<DayPrices | null> {
 export async function saveAsset(values: unknown, assetId: unknown, txId: unknown): Promise<Result> {
   // Looked up again here and before the records are locked: the browser's word for a price is only taken as the person's own.
   const v = clean(values), day = v.acquiredOn ? await pricesOn(v.acquiredOn) : null;
-  return change(async ({ q, userId, lang, portfolio, market }) => {
-    if (!isId(assetId) || !isId(txId)) return refuse(lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
-    // A second tap on Save arrives with the same id and changes nothing.
-    if (portfolio.assets.some(a => a.id === assetId)) return { ok: true, id: assetId };
-    if (portfolio.transactions.length >= LIMIT) return refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
-    const p = prepareAsset(v, { asset: assetId, tx: txId }, { portfolio, market, today: today(), lang, day });
-    if (Object.keys(p.errors).length || !p.asset || !p.tx) return failed(p);
-    await addAsset(q, userId, p.asset); await addTx(q, userId, p.tx);
-    return { ok: true, id: assetId };
+  return change(async c => {
+    if (!isId(assetId) || !isId(txId)) return refuse(c.lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
+    return writeAsset(c, v, { asset: assetId, tx: txId }, day);
   });
 }
 
 export async function saveTx(values: unknown, txId: unknown, liabilityId: unknown, edits: number | null): Promise<Result> {
   const v = clean(values), day = edits !== null && v.acquiredOn ? await pricesOn(v.acquiredOn) : null;
-  return change(async ({ q, userId, lang, portfolio, market }) => {
-    if (!isId(txId) || !isId(liabilityId)) return refuse(lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
-    const old = portfolio.transactions.find(x => x.id === txId);
-    if (edits === null && old) return { ok: true, id: txId };
-    if (edits !== null && (!old || old.deletedAt || old.edits !== edits)) return refuse(lang, 'المعاملة دي اتغيرت من مكان تاني. افتحها من جديد عشان تشوف آخر نسخة.', 'This transaction was changed somewhere else. Reopen it to see the latest version.');
-    if (!old && portfolio.transactions.length >= LIMIT) return refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
-    const p = prepareTx(v, { tx: txId, liability: liabilityId }, { portfolio, market, today: today(), lang, day }, old);
-    if (Object.keys(p.errors).length || !p.tx) return failed(p);
-    if (p.liability) {
-      if (old) await q('update app.liabilities set name = $1 where id = $2 and user_id = $3', [p.liability.name, p.liability.id, userId]);
-      else await q('insert into app.liabilities (id, user_id, name, currency) values ($1, $2, $3, $4)', [p.liability.id, userId, p.liability.name, p.liability.currency]);
-    }
-    if (p.asset) await q('update app.assets set acquired_on = $1 where id = $2 and user_id = $3', [p.asset.acquiredOn, p.asset.id, userId]);
-    if (old) await changeTx(q, userId, p.tx); else await addTx(q, userId, p.tx);
-    if (p.tx.type === 'value') await q("update app.assets set price_mode = 'manual' where id = $1 and user_id = $2", [p.tx.assetId, userId]);
-    return { ok: true, id: txId };
+  return change(async c => {
+    if (!isId(txId) || !isId(liabilityId)) return refuse(c.lang, 'افتح الصفحة من جديد وجرّب تاني.', 'Reload the page and try again.');
+    const old = edits === null ? undefined : c.portfolio.transactions.find(x => x.id === txId);
+    if (edits !== null && (!old || old.deletedAt || old.edits !== edits)) return refuse(c.lang, 'المعاملة دي اتغيرت من مكان تاني. افتحها من جديد عشان تشوف آخر نسخة.', 'This transaction was changed somewhere else. Reopen it to see the latest version.');
+    return writeTx(c, v, { tx: txId, liability: liabilityId }, day, old);
   });
 }
 

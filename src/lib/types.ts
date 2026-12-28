@@ -1,8 +1,11 @@
 // Shapes shared by the database layer, the calculations and the screens.
 // Amounts travel as decimal strings, never as floating-point numbers.
 
-export const CATEGORIES = ['real_estate', 'gold', 'silver', 'stocks', 'funds', 'cash', 'savings', 'other'] as const;
+export const CATEGORIES = ['real_estate', 'gold', 'silver', 'stocks', 'funds', 'cash', 'savings', 'lent', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
+
+/** An amount of money that is not cash in hand: a certificate, a savings circle, or money lent to someone. It has no price of its own. */
+export const isSaved = (a: { category: Category }) => a.category === 'savings' || a.category === 'lent';
 
 export const CURRENCIES = ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD'] as const;
 export type Currency = (typeof CURRENCIES)[number];

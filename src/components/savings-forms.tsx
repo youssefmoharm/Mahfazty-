@@ -20,7 +20,9 @@ export function useForm(lang: Lang, start: Values, today: string) {
   const send = (work: () => Promise<Result>, then: (id: string) => void) => go(async () => {
     try { const r = await work(); if (r.ok) then(r.id); else { setErrors(r.errors); focusError(); } } catch { setErrors({ form: t(['ماوصلناش للموقع. حدّث الصفحة وجرّب تاني.', 'We could not reach the app. Reload the page and try again.']) }); }
   });
-  return { t, router, v, kit, errors, pending, send };
+  /** Fills several answers at once. */
+  const fill = (x: Values) => { setV({ ...v, ...x }); setErrors({}); };
+  return { t, router, v, kit, errors, pending, send, fill };
 }
 export const Bad = ({ errors }: { errors: Errors }) => (errors.form ? <p className="err" role="alert" tabIndex={-1} style={{ marginBottom: 12 }}>{errors.form}</p> : null);
 const count = (x: string | undefined) => { const n = Number(readNumber(x) ?? 0); return Number.isInteger(n) ? n : 0; };

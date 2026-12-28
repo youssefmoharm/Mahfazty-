@@ -161,6 +161,32 @@ describe.skipIf(!owner)('database isolation', () => {
     expect((await jobs.query('select message from app.feedback where id = $1', [report])).rows).toEqual([{ message: 'hello' }]); expect((await jobs.query('update app.feedback set done_at = now() where id = $1', [report])).rowCount).toBe(1); await expect(jobs.query("update app.feedback set message = 'x'")).rejects.toThrow(/permission denied/); await expect(person(mona, q => q('update app.feedback set done_at = null'))).rejects.toThrow(/permission denied/);
     expect((await person(mona, q => q('delete from app.second_factors'))).rowCount).toBe(1); expect((await person(mona, q => q('select 1 from app.recovery_codes'))).rowCount).toBe(0);
   });
+  test('plans, loans, cars, challenges and the linked chat belong to one person', async () => {
+    const lent = randomUUID(), car = randomUUID(), text = 'I agree that messages pass through Telegram.';
+    await person(mona, async q => {
+      await q("insert into app.assets (id, user_id, category, name, unit, currency, price_mode) values ($1, $2, 'lent', 'Ali', 'money', 'EGP', 'manual'), ($3, $2, 'other', 'Car', 'own', 'EGP', 'manual')", [lent, mona, car]);
+      await q("insert into app.checkup (user_id, monthly) values ($1, 9000)", [mona]); await q("insert into app.plans (id, user_id, kind, name) values ($1, $2, 'wedding', 'Wedding')", [randomUUID(), mona]); await q("insert into app.challenges (id, user_id, name, amount, weeks, starts_on) values ($1, $2, 'c', 10, 10, '2026-12-01')", [randomUUID(), mona]);
+      await q('insert into app.owed (asset_id, user_id) values ($1, $2)', [lent, mona]); await q('insert into app.cars (asset_id, user_id) values ($1, $2)', [car, mona]); await q('insert into app.telegram (user_id, consent_text) values ($1, $2)', [mona, text]);
+    });
+    for (const t of ['checkup', 'plans', 'challenges', 'owed', 'cars', 'telegram']) { expect((await person(karim, q => q(`select 1 from app.${t}`))).rowCount, t).toBe(0); expect((await person(null, q => q(`select 1 from app.${t}`))).rowCount, t).toBe(0); expect((await person(karim, q => q(`delete from app.${t}`))).rowCount, t).toBe(0); await expect(jobs.query(`select 1 from app.${t}`), t).rejects.toThrow(/permission denied/); }
+    // Someone else's asset can't be marked as a loan or a car, even by its exact id.
+    await expect(person(karim, q => q('insert into app.owed (asset_id, user_id) values ($1, $2)', [hisBank, mona]))).rejects.toThrow(/row-level security/); await expect(person(karim, q => q('insert into app.cars (asset_id, user_id) values ($1, $2)', [bank, karim]))).rejects.toThrow(/foreign key/);
+  });
+  test('a chat is linked once, by a code that is still fresh, and opens one person only', async () => {
+    const chat = Math.floor(Math.random() * 1e12), hash = (c: string) => c.repeat(64), link = (code: string, to = chat) => person(null, q => q<{ id: string | null }>('select app.telegram_link($1, $2) as id', [code, to])).then(r => r.rows[0]!.id), who = () => person(null, q => q<{ id: string | null }>('select app.telegram_person($1) as id', [chat])).then(r => r.rows[0]!.id);
+    const code = (id: string, c: string, until: string) => person(id, q => q("insert into app.telegram (user_id, code_hash, code_until, consent_text) values ($1, $2, now() + $3::interval, 'I agree that messages pass through Telegram.') on conflict (user_id) do update set code_hash = excluded.code_hash, code_until = excluded.code_until", [id, hash(c), until]));
+    await code(mona, 'c', '-1 minute'); expect(await link(hash('c'))).toBeNull(); expect(await who()).toBeNull();
+    await code(mona, 'd', '5 minutes'); expect(await link(hash('d'))).toBe(mona); expect(await link(hash('d'), chat + 1)).toBeNull(); expect(await who()).toBe(mona);
+    // The same chat, linked by someone else, stops answering for the first person.
+    await code(karim, 'e', '5 minutes'); expect(await link(hash('e'))).toBe(karim); expect(await who()).toBe(karim); expect((await person(mona, q => q('select chat_id from app.telegram'))).rows).toEqual([{ chat_id: null }]);
+    await person(karim, q => q('delete from app.telegram')); expect(await who()).toBeNull();
+  });
+  test('usage is counted without a person, and only the people who run the app can read it', async () => {
+    const o = new pg.Client({ connectionString: owner }); await o.connect();
+    await o.query("delete from app.usage where feature = 'test-page'"); for (const first of [true, false, false]) await person(null, q => q("select app.count_use('test-page', $1)", [first]));
+    expect((await jobs.query("select opens, devices from app.usage where feature = 'test-page'")).rows).toEqual([{ opens: 3, devices: 1 }]); await expect(person(mona, q => q('select 1 from app.usage'))).rejects.toThrow(/permission denied/); await expect(person(mona, q => q("insert into app.usage (on_date, feature) values ('2026-12-01', 'x-x')"))).rejects.toThrow(/permission denied/);
+    expect((await o.query("select column_name from information_schema.columns where table_schema = 'app' and table_name = 'usage' order by 1")).rows.map(r => r.column_name)).toEqual(['devices', 'feature', 'on_date', 'opens']); await o.query("delete from app.usage where feature = 'test-page'"); await o.end();
+  });
   test('people cannot invent market prices or snapshots', async () => {
     await expect(person(mona, q => q("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 1, 'x', now())"))).rejects.toThrow(/permission denied/);
     await expect(person(mona, q => q("insert into app.snapshots values ($1, '2026-12-01', 1, 1, 0, 0, '{}', '{}', '[]')", [mona]))).rejects.toThrow(/permission denied/);
