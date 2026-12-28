@@ -16,7 +16,7 @@ const NEW: [PlanKind, IconName, Pair, Pair][] = [
 ];
 export default async function Plans() {
   const { person, today, view, f } = await openBook(), { t } = f, plans = await asPerson(person.id, q => loadPlanners(q, person.id));
-  return <><Link className="back" href="/tools">{t(['كل الأدوات', 'All tools'])}</Link><h1>{t(['خطط المناسبات والمدارس', 'Wedding, school and Eid plans'])}</h1><p className="s mb">{t(['اكتب المصاريف المتوقعة، ونقولك تحوّش كام كل شهر.', 'Write down the expected costs and see how much to save each month.'])}</p>
+  return <><h1>{t(['خطط المناسبات والمدارس', 'Wedding, school and Eid plans'])}</h1><p className="s mb">{t(['اكتب المصاريف المتوقعة، ونقولك تحوّش كام كل شهر.', 'Write down the expected costs and see how much to save each month.'])}</p>
     {plans.length ? <div className="cards">{plans.map(p => { const s = planState(p, today), n = s.planned.gt(0) ? Math.min(100, s.paid.div(s.planned).times(100).toNumber()) : 0; return <section className="card" key={p.id}><div className="head"><h2><Link href={`/plans/${p.id}`}>{p.name}</Link></h2><Link className="back" href={`/plans/${p.id}`} aria-label={t([`افتحها: ${p.name}`, `Open ${p.name}`])}>{t(['افتحها', 'Open'])}</Link></div>
         <div className="meter" role="img" aria-label={t([`اتدفع ${n.toFixed(0)}%`, `${n.toFixed(0)}% paid`])}><i style={{ width: `${n}%` }} /></div>
         <dl><dt>{t(['فاضل يتدفع', 'Left to pay'])}</dt><dd><Num>{f.whole(s.left)}</Num></dd>{s.monthly?.gt(0) ? <><dt>{t(['حوّش كل شهر', 'Save each month'])}</dt><dd><Num>{f.whole(s.monthly)}</Num></dd></> : null}{s.next ? <><dt>{t(['الدفعة الجاية', 'Next payment'])}</dt><dd>{dateText(s.next.dueOn!, view.lang)}</dd></> : null}</dl></section>; })}</div> : null}

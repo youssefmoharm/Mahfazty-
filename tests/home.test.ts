@@ -22,7 +22,7 @@ describe('the home page', () => {
   });
   test('every card shown lands in exactly one column, and neither column is left empty', () => {
     const all = START.map(s => ({ ...s, on: true })); expect(columns(all).flat().map(c => c.at).sort((a, b) => a - b)).toEqual(all.map((_, i) => i));
-    const wide = columns(START.map(s => ({ ...s, on: ['week', 'chart', 'recent'].includes(s.key) }))); expect(wide.map(c => c.length)).toEqual([2, 1]); expect(columns(START.map(s => ({ ...s, on: false }))).flat()).toEqual([]);
+    const wide = columns(START.map(s => ({ ...s, on: ['week', 'profit', 'recent'].includes(s.key) }))); expect(wide.map(c => c.length)).toEqual([2, 1]); expect(columns(START.map(s => ({ ...s, on: false }))).flat()).toEqual([]);
   });
 });
 

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'الأهداف' };
 export default async function Goals() {
   const { person, portfolio, totals, market, view, today, f } = await openBook(), { t } = f, goals = await asPerson(person.id, q => loadGoals(q, person.id)), twice = [...shared(goals)].map(id => portfolio.assets.find(a => a.id === id)?.name).filter(Boolean);
   const add = <Link className="btn p" href="/goals/new">{t(['أضف هدف', 'Add a goal'])}</Link>;
-  return <><Link className="back" href="/tools">{t(['كل الأدوات', 'All tools'])}</Link>
+  return <>
     {goals.length ? <><div className="hero"><h1>{t(['الأهداف', 'Goals'])}</h1><div className="act">{add}</div></div>
       {twice.length ? <div className="note mb"><span>{t([`محسوب في أكتر من هدف: ${twice.join('، ')}. نفس الفلوس مش هتكفي الاتنين.`, `Counted towards more than one goal: ${twice.join(', ')}. The same money can’t pay for both.`])}</span></div> : null}
       <div className="cards">{goals.map(g => { const p = progress(g, totals, market, today), n = p.percent?.toDecimalPlaces(p.percent.lt(10) ? 1 : 0, 1).toFixed();

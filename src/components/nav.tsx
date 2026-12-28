@@ -1,43 +1,39 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { tr, type Lang, type Pair } from '@/lib/i18n';
+import { ASK, HOME, SECTIONS, SETTINGS, TOOLS, sectionOf } from '@/lib/places';
+import { FindButton } from './find';
 import { Icon, type IconName } from './icons';
 
-const ITEMS: Record<string, [Pair, IconName]> = {
-  '/overview': [['نظرة عامة', 'Overview'], 'home'], '/assets': [['الأصول', 'Assets'], 'assets'], '/transactions': [['المعاملات', 'Transactions'], 'moves'], '/markets': [['الأسواق', 'Markets'], 'markets'],
-  '/analytics': [['التحليلات', 'Analytics'], 'analytics'], '/assistant': [['المساعد', 'Assistant'], 'chat'], '/tools': [['الأدوات', 'Tools'], 'tools'], '/settings': [['الإعدادات', 'Settings'], 'settings'],
-};
-const MENU: [Pair | null, string[]][] = [[['محفظتك', 'Your portfolio'], ['/overview', '/assets', '/transactions']], [['تابع وافهم', 'Follow and understand'], ['/markets', '/analytics']], [['يساعدك', 'Helpers'], ['/assistant', '/tools']], [null, ['/settings']]];
-const MORE = ['/transactions', '/markets', '/analytics', '/settings'];
-/** Pages reached from the tools page. */
-const INSIDE = ['/zakat', '/goals', '/inflation', '/report', '/sharing', '/price-alerts', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy', '/week', '/checkup', '/purchase', '/plans', '/owed', '/cars', '/challenges', '/learn', '/year', '/telegram'];
-const opens = (path: string, href: string, phone?: boolean) => [href, ...(href === '/markets' ? ['/prices'] : []), ...(href === '/tools' ? [...INSIDE, ...(phone ? MORE : [])] : [])].some(h => path === h || path.startsWith(`${h}/`));
+const MAIN: { key: string; place: { href: string; icon: IconName; name: Pair } }[] = [
+  { key: 'home', place: HOME }, ...SECTIONS.filter(s => s.tabs).map(s => ({ key: s.key, place: { href: s.places[0]!.href, icon: s.icon, name: s.name } })), { key: 'ask', place: ASK }, { key: 'more', place: TOOLS },
+];
+/** Which of the main places a page sits in. */
+const placeOf = (path: string) => path.startsWith('/overview') ? 'home' : path.startsWith('/assistant') ? 'ask' : sectionOf(path)?.key ?? (path === '/tools' ? 'more' : null);
 
-function Item({ href, lang, path, phone }: { href: string; lang: Lang; path: string; phone?: boolean }) {
-  const [name, icon] = ITEMS[href]!, t = tr(lang);
-  return <Link href={href} aria-current={opens(path, href, phone) ? 'page' : undefined}><Icon n={icon} /><span>{phone && href === '/tools' ? t(['المزيد', 'More']) : t(name)}</span></Link>;
-}
-/** The side menu on a computer: everything, in groups. */
+const Item = ({ href, icon, name, on }: { href: string; icon: IconName; name: string; on: boolean }) => <Link href={href} aria-current={on ? 'page' : undefined}><Icon n={icon} /><span>{name}</span></Link>;
+/** The side menu on a computer: six places and the settings. What is inside each one shows as tabs on its pages. */
 export function SideNav({ lang }: { lang: Lang }) {
-  const path = usePathname(), t = tr(lang);
-  return <><AddMenu lang={lang} />{MENU.map(([group, list]) => <div className={group ? 'navgroup' : 'navgroup last'} key={list[0]}>{group ? <p>{t(group)}</p> : null}{list.map(href => <Item key={href} {...{ href, lang, path }} />)}</div>)}</>;
+  const path = usePathname(), t = tr(lang), at = placeOf(path);
+  return <><AddMenu lang={lang} /><FindButton lang={lang} box /><div className="navgroup">{MAIN.map(({ key, place }) => <Item key={key} href={place.href} icon={place.icon} name={t(place.name)} on={at === key} />)}</div><div className="navgroup last"><Item {...SETTINGS} name={t(SETTINGS.name)} on={path.startsWith('/settings')} /></div></>;
 }
-/** The bar on a phone: two pages, the add button, and two more. Everything else opens from the last one. */
+/** The bar on a phone: home, money, the add button, the assistant and everything else. */
 export function TabBar({ lang }: { lang: Lang }) {
-  const path = usePathname(), item = (href: string) => <Item {...{ href, lang, path }} phone />;
-  return <>{item('/overview')}{item('/assets')}<AddMenu lang={lang} round />{item('/assistant')}{item('/tools')}</>;
+  const t = tr(lang), at = placeOf(usePathname()), item = (key: string, name?: Pair, on = at === key) => { const { place } = MAIN.find(m => m.key === key)!; return <Item href={place.href} icon={place.icon} name={t(name ?? place.name)} on={on} />; };
+  return <>{item('home')}{item('money')}<AddMenu lang={lang} round />{item('ask')}{item('more', ['المزيد', 'More'], at === 'more' || at === 'follow' || at === 'plan')}</>;
 }
-/** The pages the phone's bar has no room for, at the top of the tools page. */
-export function MorePages({ lang }: { lang: Lang }) {
-  const path = usePathname();
-  return <nav className="morepages" aria-label={tr(lang)(['باقي الصفحات', 'More pages'])}>{MORE.map(href => <Item key={href} {...{ href, lang, path }} />)}</nav>;
+/** The pages of one section side by side, on each of its main pages. A page further in has its own way back instead. */
+export function SectionTabs({ lang }: { lang: Lang }) {
+  const path = usePathname(), t = tr(lang), s = sectionOf(path), here = useRef<HTMLAnchorElement>(null), show = s?.tabs && s.places.some(p => p.href === path);
+  // On a narrow phone the tabs scroll sideways, so the open one is brought into view.
+  useEffect(() => { const a = here.current, box = a?.parentElement; if (a && box) box.scrollLeft += a.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - a.clientWidth) / 2; }, [path]);
+  return show ? <nav className="sectabs" aria-label={t(s.name)}>{s.places.map(p => <Link key={p.href} ref={p.href === path ? here : undefined} href={p.href} aria-current={p.href === path ? 'page' : undefined}>{t(p.tab ?? p.name)}</Link>)}</nav> : null;
 }
 export function TopLinks({ lang, alerts }: { lang: Lang; alerts: number }) {
   const path = usePathname(), t = tr(lang), here = (h: string) => (path.startsWith(h) ? 'page' : undefined);
-  return <><Link className="iconbtn" href="/alerts" aria-current={here('/alerts')} aria-label={alerts ? t([`التنبيهات: ${alerts}`, `Alerts: ${alerts}`]) : t(['التنبيهات', 'Alerts'])}><Icon n="bell" />{alerts ? <span className="badge" aria-hidden="true">{alerts}</span> : null}</Link>
-    <Link className="iconbtn phone" href="/settings" aria-current={here('/settings')} aria-label={t(['الإعدادات', 'Settings'])}><Icon n="settings" /></Link></>;
+  return <><Link className="iconbtn" href="/alerts" aria-current={here('/alerts')} aria-label={alerts ? t([`التنبيهات: ${alerts}`, `Alerts: ${alerts}`]) : t(['التنبيهات', 'Alerts'])}><Icon n="bell" />{alerts ? <span className="badge" aria-hidden="true">{alerts}</span> : null}</Link></>;
 }
 
 const ADD: [string, IconName, Pair, Pair][] = [

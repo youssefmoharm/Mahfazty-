@@ -1,14 +1,14 @@
-// Which cards the home page shows and in what order. The net worth panel always comes first and is not one of them.
+// Which cards the home page shows and in what order. The net worth panel, with its chart, always comes first and is not one of them.
 import type { Pair } from './i18n';
 
 export const CARDS = {
+  next: { name: ['خطوتك الجاية', 'Your next step'], text: ['بتختفي لوحدها لما تخلص الخطوات', 'Goes away by itself once the steps are done'], wide: false, on: true },
   week: { name: ['ملخص الأسبوع', 'Weekly summary'], text: ['إيه اللي اتغير وليه، في كام جملة', 'What changed and why, in a few sentences'], wide: true, on: true },
   alerts: { name: ['التنبيهات', 'Alerts'], text: ['اللي محتاج منك حاجة', 'What needs something from you'], wide: false, on: true },
   health: { name: ['كشف على فلوسك', 'Money check-up'], text: ['درجتك، والخطوة الجاية', 'Your score, and the next step'], wide: false, on: true },
-  chart: { name: ['صافي ثروتك مع الوقت', 'Net worth over time'], text: ['رسم من السجل اليومي', 'A chart of the daily record'], wide: true, on: true },
   split: { name: ['توزيع أصولك', 'What you own'], text: ['كل نوع بكام من الإجمالي', 'How much of the total each kind is'], wide: false, on: true },
-  profit: { name: ['كسبان ولا خسران؟', 'Up or down?'], text: ['مكسبك وخسارتك يوم بيوم', 'Your gain and loss, day by day'], wide: true, on: true },
-  gains: { name: ['المكسب والخسارة', 'Gains and losses'], text: ['من اللي معاك واللي بعته', 'On what you hold and what you sold'], wide: false, on: true },
+  profit: { name: ['كسبان ولا خسران؟', 'Up or down?'], text: ['مكسبك وخسارتك يوم بيوم', 'Your gain and loss, day by day'], wide: true, on: false },
+  gains: { name: ['المكسب والخسارة', 'Gains and losses'], text: ['من اللي معاك واللي بعته', 'On what you hold and what you sold'], wide: false, on: false },
   recent: { name: ['آخر المعاملات', 'Recent transactions'], text: ['آخر 4 حاجات سجلتها', 'The last 4 things you recorded'], wide: true, on: true },
   prices: { name: ['أسعار النهارده', 'Today’s prices'], text: ['الدهب والدولار واليورو', 'Gold, the dollar and the euro'], wide: false, on: false },
   goals: { name: ['الأهداف', 'Goals'], text: ['وصلت لفين في كل هدف', 'How close you are to each goal'], wide: false, on: false },

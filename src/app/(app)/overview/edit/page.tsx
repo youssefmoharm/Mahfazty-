@@ -8,6 +8,6 @@ import { requirePerson } from '@/server/auth';
 export const metadata: Metadata = { title: 'رتّب صفحتك' };
 export default async function Arrange() {
   const { profile: { lang, home } } = await requirePerson(), t = tr(lang);
-  return <><Link className="back" href="/overview">{t(['نظرة عامة', 'Overview'])}</Link><h1>{t(['رتّب صفحتك الرئيسية', 'Arrange your home page'])}</h1><p className="s mb">{t(['اختار الكروت اللي تهمك ورتّبها. صافي ثروتك دايمًا في الأول. على الكمبيوتر الكروت بتتقسم على عمودين.', 'Choose the cards you care about and put them in order. Your net worth always comes first. On a computer the cards share two columns.'])}</p>
+  return <><Link className="back" href="/overview">{t(['الرئيسية', 'Home'])}</Link><h1>{t(['رتّب صفحتك الرئيسية', 'Arrange your home page'])}</h1><p className="s mb">{t(['اختار الكروت اللي تهمك ورتّبها. صافي ثروتك دايمًا في الأول. على الكمبيوتر الكروت بتتقسم على عمودين.', 'Choose the cards you care about and put them in order. Your net worth always comes first. On a computer the cards share two columns.'])}</p>
     <div className="narrow"><HomeEditor start={readHome(home)} lang={lang} /></div></>;
 }

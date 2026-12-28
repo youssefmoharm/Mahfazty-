@@ -69,7 +69,7 @@ export default async function journeys({ a, b, join, has, shot, day, owner, env,
     for (let i = 400; i > 0; i--) if (i < 100 || i > 107) for (const [s, p] of [['gold', 6000 - i * 4 + 150 * Math.sin(i / 9)], ['USD', 50 - i / 100]]) await owner.query("insert into app.day_prices (on_date, symbol, price, source) values ($1,$2,$3,'currency-api') on conflict do nothing", [day(-i), s, p.toFixed(4)]);
     await owner.query("insert into app.market_prices (symbol, price, source, observed_at) values ('gold', 5900, 'MetalCharts', now() - interval '25 hours')");
     assert.equal((await fetch(`${site}/api/cron/prices`)).status, 401); const r = await fetch(`${site}/api/cron/prices`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }); const out = await r.json(); assert.equal(r.status, out.prices.saved.length ? 200 : 500); console.log('     hourly:', JSON.stringify(out));
-    await page.goto('/overview'); await has(page, 'مكسب'); await page.goto('/markets'); await has(page, '6,000.00', '5,250.00', '4,500.00', '+100.00', 'MetalCharts', 'شقة المعادي', 'مش بتتحدّث لوحدها');
+    await page.goto('/analytics'); await has(page, 'مكسب'); await page.goto('/markets'); await has(page, '6,000.00', '5,250.00', '4,500.00', '+100.00', 'MetalCharts', 'شقة المعادي', 'مش بتتحدّث لوحدها');
     await page.locator('a.item', { hasText: 'عيار 21' }).click(); await page.waitForURL('**/markets/gold?k=875'); await has(page, '5,250.00', '+87.50', 'ذهب عيار 21'); assert.equal((await page.goto('/markets/nothing')).status(), 404);
     await page.goto('/analytics'); await has(page, 'الفلوس اللي حطيتها', 'أداء كل أصل', 'مش نصيحة استثمار', 'من غير تاريخ شرا'); await page.locator('a.pill', { hasText: '3 شهور' }).click(); await page.waitForURL('**/analytics?from=3m'); await page.locator('a.pill[aria-current=true]', { hasText: '3 شهور' }).waitFor();
     await page.goto('/alerts'); await has(page, 'عقارات'); await owner.query("update app.market_prices set observed_at = observed_at - interval '2 days' where symbol = 'gold'"); await page.reload(); await has(page, 'الدهب'); await page.goto('/markets'); await has(page, 'غير محدّث'); await shot(page, 'markets-old'); await owner.query("update app.market_prices set observed_at = observed_at + interval '2 days' where symbol = 'gold'");
@@ -111,7 +111,7 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
     await p.fill('#code', auth.codes['karim@example.com']); await p.fill('#password', 'another long phrase'); await p.click('.fields button'); await p.waitForURL('**/sign-in?reset=1');
     await p.fill('#email', 'karim@example.com'); await p.fill('#password', 'a long pass phrase'); await p.click('.fields button'); await p.locator('.err').waitFor();
     await p.fill('#password', 'another long phrase'); await p.click('.fields button'); await p.waitForURL('**/overview');
-    await p.goto('/settings'); await p.fill('#current', 'wrong wrong wrong'); await p.fill('#next', 'a third long phrase'); await p.getByRole('button', { name: 'غيّر كلمة السر' }).click(); await p.locator('.err').waitFor();
+    await p.goto('/settings'); await p.locator('summary', { hasText: 'كلمة السر' }).click(); await p.fill('#current', 'wrong wrong wrong'); await p.fill('#next', 'a third long phrase'); await p.getByRole('button', { name: 'غيّر كلمة السر' }).click(); await p.locator('.err').waitFor();
     await p.fill('#current', 'another long phrase'); await p.fill('#next', 'a third long phrase'); await p.getByRole('button', { name: 'غيّر كلمة السر' }).click(); await p.locator('.good').waitFor();
   });
   await step('deleting an account removes that person’s records and nobody else’s', async () => {
@@ -190,7 +190,20 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
       await page.goto('/settings'); await page.locator('.pick button[name=lang][value=en]').click(); await html('en'); await page.locator('.pick button[name=lang][value=ar]').click(); await html('ar');
       await page.goto('/overview'); assert.equal(await page.locator('.top button[name=lang]').isVisible(), n === 'desktop');
     }
-    for (const u of ['/transactions', '/markets', '/analytics', '/settings']) { await page.goto('/tools'); await page.locator(`.morepages a[href="${u}"]`).click(); await page.waitForURL(`**${u}`); }
+    for (const u of ['/transactions', '/markets', '/analytics', '/settings']) { await page.goto('/tools'); await page.locator(`.toolgrid a[href="${u}"]`).click(); await page.waitForURL(`**${u}`); }
+    await page.setViewportSize(size);
+  });
+  await step('the search finds pages, assets and questions, and the tabs lead around a section', async () => {
+    const size = page.viewportSize(), finder = page.locator('dialog.finder'), before = asked.length;
+    for (const [w, h, n, open] of [[1280, 900, 'desktop', () => page.keyboard.press('/')], [375, 740, 'phone', () => page.locator('.top').getByRole('button', { name: 'دوّر أو اسأل' }).click()]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.goto('/overview'); await page.locator('.hero .big').waitFor(); await page.waitForTimeout(300);
+      await open(); await finder.waitFor(); await shot(page, `find-${n}`); await finder.locator('input').fill('الزكاه'); await shot(page, `find-typed-${n}`); await page.keyboard.press('Enter'); await page.waitForURL('**/zakat'); assert.equal(await finder.count(), 0);
+      await open(); await finder.locator('input').fill('ذهب عيار'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForURL(/assets\/[0-9a-f-]{36}/);
+      await open(); await finder.locator('input').fill('أنا كسبان كام؟'); await finder.getByRole('button', { name: /اسأل المساعد/ }).click(); await page.waitForURL('**/assistant'); await page.locator('.chat').waitFor();
+      await page.goto('/assets'); await page.locator('.sectabs').getByRole('link', { name: 'المواعيد' }).click(); await page.waitForURL('**/calendar'); const tab = page.locator('.sectabs [aria-current=page]'); await tab.filter({ hasText: 'المواعيد' }).waitFor(); const b = await tab.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= w, 'the open tab is in view');
+    }
+    assert.equal(asked.length, before, 'a question was sent before the person pressed send');
+    await page.goto('/overview'); const big = page.locator('.hero .big'); await page.getByRole('button', { name: 'اخفي المبالغ' }).click(); await big.filter({ hasText: '••••' }).waitFor(); await page.getByRole('button', { name: 'اظهر المبالغ' }).click(); await big.filter({ hasNotText: '••••' }).waitFor();
     await page.setViewportSize(size);
   });
   await step('the real return shows its source and its date', async () => {

@@ -6,6 +6,7 @@ import { READY } from '@/lib/assistant';
 import { CHAT_CONSENT, NATURE, natureOf, type Card } from '@/lib/chat';
 import { dateText, tr, type Lang } from '@/lib/i18n';
 import { Problem, useAction } from './buttons';
+import { QUESTION } from './find';
 import { Icon } from './icons';
 
 export interface Shown { id: string; role: 'user' | 'assistant'; content: string; date: string; cards: Card[]; error?: string; noted?: string[]; waiting?: boolean; ready?: boolean }
@@ -29,6 +30,8 @@ export function Assistant({ lang, today, ready, agreed, left, limit, chat, other
   const t = tr(lang), [list, setList] = useState<Shown[]>(chat?.messages ?? []), [id, setId] = useState(chat?.id ?? null), [text, setText] = useState(''), [rest, setRest] = useState(left), [busy, setBusy] = useState(false), [all, setAll] = useState(false), end = useRef<HTMLDivElement>(null), stop = useRef<AbortController>(null), on = ready && agreed;
   useEffect(() => { if (list.length) end.current?.scrollIntoView({ block: 'end' }); }, [list]);
   useEffect(() => () => stop.current?.abort(), []);
+  // A question typed in the search arrives in the box, ready to send. Nothing is sent by itself.
+  useEffect(() => { const take = () => { const q = sessionStorage.getItem(QUESTION); if (q) { sessionStorage.removeItem(QUESTION); setText(q); } }; take(); window.addEventListener(QUESTION, take); return () => window.removeEventListener(QUESTION, take); }, []);
   const start = (question: string, x: Partial<Shown>) => { const key = crypto.randomUUID(); setList(l => [...l, { id: `q${key}`, role: 'user', content: question, date: today, cards: [], ready: x.ready }, { id: key, role: 'assistant', content: '', date: today, cards: [], waiting: true, ...x }]); return (change: (m: Shown) => Partial<Shown>) => setList(l => l.map(m => (m.id === key ? { ...m, ...change(m) } : m))); };
   const lost = t(['ماوصلناش للموقع. حدّث الصفحة وجرّب تاني.', 'We could not reach the app. Reload the page and try again.']);
 
