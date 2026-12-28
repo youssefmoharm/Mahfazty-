@@ -40,9 +40,9 @@ dl{display:grid;grid-template-columns:auto auto;gap:10px 16px;margin:0}dt{color:
 .plot{direction:ltr;position:relative;height:190px}.plot svg{width:100%;height:100%;display:block}.mon{direction:ltr;display:flex;justify-content:space-between;font-size:var(--t-sm);color:var(--text-secondary);margin-top:4px}.tip{position:absolute;top:0;background:var(--elevated);border:1px solid var(--border);box-shadow:var(--lift-2);border-radius:var(--r-s);padding:4px 10px;font-size:var(--t-sm);pointer-events:none;white-space:nowrap}
 .key{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:8px}.key span::before{content:"";display:inline-block;width:16px;height:3px;vertical-align:4px;margin-inline-end:6px;background:var(--c)}
 .back{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--text-link);text-decoration:underline;text-underline-offset:4px}
-.empty{text-align:center;padding:48px 20px}.toast{position:fixed;inset:auto 16px 90px;margin:auto;max-width:420px;background:var(--text-primary);color:var(--background);border-radius:var(--r-s);padding:12px 16px;text-align:center;z-index:3}
+.empty{text-align:center;padding:48px 20px}
 @media(min-width:760px){.cards{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}.hero{grid-template-columns:1fr auto;align-items:end}.big{font-size:42px}}
-@media(min-width:1000px){.side{display:block}.tabs,body:not(.out) .top img{display:none!important}.main{padding:28px 32px 48px}.toast{bottom:24px}}
+@media(min-width:1000px){.side{display:block}.tabs,body:not(.out) .top img{display:none!important}.main{padding:28px 32px 48px}}
 form{max-width:640px}.fields{display:grid;gap:16px}.f{display:grid;gap:4px;align-content:start}.f label,legend{font-weight:600}
 /* Every box to write in or choose from is the same one */
 :is(.f,.set,.filters,.period,.pc,.grid-in,.basepick) :is(input:not([type=checkbox]):not([type=radio]),select,textarea),.filters>input,.filters>select,.base{min-height:46px;border:1px solid var(--border-strong);border-radius:var(--r-m);background-color:var(--surface);padding:0 14px;font:inherit;color:inherit}
@@ -59,7 +59,7 @@ fieldset{border:0;padding:0;margin:0}.pick{display:flex;flex-wrap:wrap;gap:8px;m
 .preview{background:var(--sunken);border-radius:var(--r-m);padding:14px 16px;margin:20px 0}.preview dl{gap:6px 16px}.warn{background:var(--warning-soft)}.warn::before{background:var(--warning)}
 details.more{border-top:1px solid var(--border);padding-top:4px}summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;color:var(--text-link)}summary::before{content:"+";font-size:var(--t-h2)}details[open]>summary::before{content:"−"}
 .gone b{text-decoration:line-through}.cat{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-m);font-weight:600}
-.cats{display:grid;grid-template-columns:1fr 1fr;gap:12px}.foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-top:20px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(min-width:560px){.two{grid-template-columns:1fr 1fr}.two>.full{grid-column:1/-1}}
 @media(min-width:760px){.cats{grid-template-columns:repeat(3,1fr)}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -91,15 +91,15 @@ details.more{border-top:1px solid var(--border);padding-top:4px}summary{min-heig
 .out .main{overflow-x:clip}.shapes{position:absolute;z-index:-1;inset:0 0 auto;width:100%;height:700px}[dir=rtl] .shapes{transform:scaleX(-1)}
 .long{display:none}@media(min-width:760px){.long{display:block}.short{display:none}.out .top .long img.light-only,.out .top .long img.dark-only{width:220px}}
 .out section.lead{padding-block:32px 0}.lead h1{font-weight:400}.lead h1 b{font-weight:600;color:var(--accent-large);display:block}[dir=ltr] .lead h1{font-weight:300;font-style:italic}
-.dash{display:grid;background:linear-gradient(215deg,#1C3029,transparent 38%),var(--background);color:var(--text-primary);border-radius:var(--r-xl);box-shadow:0 18px 40px #0a1f1a33;overflow:hidden}.rail{display:none}.face{padding:24px}.tw{font-size:var(--t-h3);margin-top:14px}
-@media(min-width:560px){.dash{grid-template-columns:168px 1fr}.rail{display:grid;gap:6px;align-content:start;padding:24px 12px;border-inline-end:1px solid var(--border)}.rail img{width:64px;margin:0 auto 16px}.rail span{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:var(--r-m);border:1px solid transparent;font-size:var(--t-lg);font-weight:600}.rail .on{background:linear-gradient(100deg,var(--nav-active),var(--nav-active-end));border-color:var(--nav-active-border)}}
+.dash{display:grid;background:linear-gradient(215deg,#1C3029,transparent 38%),var(--background);color:var(--text-primary);border-radius:var(--r-xl);box-shadow:0 18px 40px #0a1f1a33;overflow:hidden}.face{padding:24px}.tw{font-size:var(--t-h3);margin-top:14px}
+@media(min-width:560px){.dash{grid-template-columns:168px 1fr}}
 @media(min-width:1000px){.out section.lead{padding-top:48px;grid-template-columns:1fr 1.15fr;gap:48px}}
 [dir=rtl] .lead h1{font-size:clamp(30px,3.4vw,46px)}
 /* Additions for the app */
 .btn:not(.p):not(.d):hover{background:var(--selected)}.btn.d:hover{background:var(--danger-soft)}.btn.p:hover{background:var(--primary-hover)}.btn.p:active{background:var(--primary-pressed)}
 /* Not possible yet looks flat. Working on it keeps its colour and shows a turning ring. */
 .btn[disabled]{background:var(--disabled);border-color:transparent;color:var(--on-disabled);cursor:default}.btn[aria-busy=true]{cursor:progress}.btn.p[aria-busy=true]{background:var(--primary);color:transparent}.btn.p[aria-busy=true]::after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border:2px solid var(--on-primary);border-inline-end-color:transparent;border-radius:50%;animation:turn .8s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
-.side form,.tools form{margin:0}.side .foot{position:absolute;inset:auto 16px 20px}.act form,.inline{max-width:none;display:inline}
+.side form,.tools form{margin:0}.act form,.inline{max-width:none;display:inline}
 .stack{display:grid;gap:20px;align-content:start}.gap{margin-top:20px}.mb{margin-bottom:20px}
 .skip{position:absolute;inset-inline-start:-999px}.skip:focus{inset-inline-start:12px;top:12px;z-index:9;background:var(--surface);padding:10px 16px}
 .plain{border:0;background:none;padding:0;cursor:pointer;font-weight:600;color:var(--text-link);text-decoration:underline;text-underline-offset:4px;min-height:44px}
