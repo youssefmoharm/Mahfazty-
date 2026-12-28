@@ -6,6 +6,7 @@ import { READY } from '@/lib/assistant';
 import { CHAT_CONSENT, NATURE, natureOf, type Card } from '@/lib/chat';
 import { dateText, tr, type Lang } from '@/lib/i18n';
 import { Problem, useAction } from './buttons';
+import { Icon } from './icons';
 
 export interface Shown { id: string; role: 'user' | 'assistant'; content: string; date: string; cards: Card[]; error?: string; noted?: string[]; waiting?: boolean; ready?: boolean }
 
@@ -23,8 +24,9 @@ function Words({ text }: { text: string }) {
   close(); return <div className="words" dir="auto">{out}</div>;
 }
 
-export function Assistant({ lang, today, ready, agreed, left, limit, chat }: { lang: Lang; today: string; ready: boolean; agreed: boolean; left: number; limit: number; chat: { id: string; messages: Shown[] } | null }) {
-  const t = tr(lang), [list, setList] = useState<Shown[]>(chat?.messages ?? []), [id, setId] = useState(chat?.id ?? null), [text, setText] = useState(''), [rest, setRest] = useState(left), [busy, setBusy] = useState(false), end = useRef<HTMLDivElement>(null), stop = useRef<AbortController>(null), on = ready && agreed;
+/** The whole conversation screen: past conversations beside it on a computer, and behind one button on a phone. */
+export function Assistant({ lang, today, ready, agreed, left, limit, chat, others }: { others: { id: string; title: string }[]; lang: Lang; today: string; ready: boolean; agreed: boolean; left: number; limit: number; chat: { id: string; messages: Shown[] } | null }) {
+  const t = tr(lang), [list, setList] = useState<Shown[]>(chat?.messages ?? []), [id, setId] = useState(chat?.id ?? null), [text, setText] = useState(''), [rest, setRest] = useState(left), [busy, setBusy] = useState(false), [all, setAll] = useState(false), end = useRef<HTMLDivElement>(null), stop = useRef<AbortController>(null), on = ready && agreed;
   useEffect(() => { if (list.length) end.current?.scrollIntoView({ block: 'end' }); }, [list]);
   useEffect(() => () => stop.current?.abort(), []);
   const start = (question: string, x: Partial<Shown>) => { const key = crypto.randomUUID(); setList(l => [...l, { id: `q${key}`, role: 'user', content: question, date: today, cards: [], ready: x.ready }, { id: key, role: 'assistant', content: '', date: today, cards: [], waiting: true, ...x }]); return (change: (m: Shown) => Partial<Shown>) => setList(l => l.map(m => (m.id === key ? { ...m, ...change(m) } : m))); };
@@ -54,24 +56,32 @@ export function Assistant({ lang, today, ready, agreed, left, limit, chat }: { l
   }
   const fresh = () => { stop.current?.abort(); setList([]); setId(null); window.history.replaceState(null, '', '/assistant'); };
 
-  return <div className="chat">
-    {list.length ? <div className="act mb"><button type="button" className="btn t" onClick={fresh}>{t(['محادثة جديدة', 'New conversation'])}</button></div> : null}
-    <div className="talk" aria-live="polite" aria-busy={busy}>{list.map((m, i) => <Fragment key={m.id}>{m.date !== (list[i - 1]?.date ?? today) ? <p className="s day">{dateText(m.date, lang)}</p> : null}
+  const locked = ready && !agreed, ask = (k: string, name: string) => void (on && rest ? send(name) : local(k, name));
+  const recent = others.length ? <section className="recent"><p>{t(['محادثات قبل كده', 'Earlier conversations'])}</p>{others.map(c => <Link key={c.id} href={`/assistant/${c.id}`}><bdi dir="auto">{c.title}</bdi></Link>)}</section> : null;
+  const links = <><Link href="/assistant/chats" aria-label={t(['محادثاتك', 'Conversations'])}><Icon n="history" size={20} /><span>{t(['محادثاتك', 'Conversations'])}</span></Link><Link href="/assistant/memory" aria-label={t(['اللي فاكره عنك', 'What it remembers'])}><Icon n="memory" size={20} /><span>{t(['اللي فاكره عنك', 'What it remembers'])}</span></Link></>;
+  return <div className={`chat${list.length ? ' going' : ''}`}>
+    <header className="chathead"><div><h1>{t(['المساعد', 'Assistant'])}</h1><p className="s">{t(['بيرد من سجلاتك، ومش بيقولك تشتري أو تبيع إيه.', 'Answers from your records. It does not tell you what to buy or sell.'])}</p></div><nav className="chatlinks" aria-label={t(['المساعد', 'Assistant'])}>{list.length ? <button type="button" onClick={fresh} aria-label={t(['محادثة جديدة', 'New conversation'])}><Icon n="plus" size={20} /><span>{t(['محادثة جديدة', 'New conversation'])}</span></button> : null}{links}</nav></header>
+    <div className="chatbody">
+      {list.length ? null : <div className="welcome">{locked ? <Agree lang={lang} /> : <><span className="tile big-tile"><Icon n="chat" size={30} /></span><h2>{t(['عايز تعرف إيه عن فلوسك؟', 'What do you want to know about your money?'])}</h2>{ready ? null : <p className="s">{t(['الكلام الحر مع المساعد هيشتغل قريب. الأسئلة الجاهزة شغالة دلوقتي.', 'Free conversation is coming soon. The ready questions work now.'])}</p>}</>}
+        <div className={all ? 'asks all' : 'asks'}>{READY.map(([k, name]) => <button key={k} type="button" disabled={busy} onClick={() => ask(k, t(name))}>{t(name)}</button>)}</div><button type="button" className="moreasks" onClick={() => setAll(true)}>{t(['أسئلة أكتر', 'More questions'])}</button>{recent}</div>}
+      <div className="talk" aria-live="polite" aria-busy={busy}>{list.map((m, i) => <Fragment key={m.id}>{m.date !== (list[i - 1]?.date ?? today) ? <p className="s day">{dateText(m.date, lang)}</p> : null}
       {m.role === 'user' ? <p className="q" dir="auto">{m.content}</p> : <div className="turn">
         {m.content ? <Words text={m.content} /> : m.waiting ? <p className="s">{m.cards.length ? t(['بكتب الرد…', 'Writing…']) : t(['ثانية واحدة…', 'One moment…'])}</p> : null}
         {m.cards.length ? m.ready ? <Figures cards={m.cards} lang={lang} /> : <details className="from"><summary>{m.date === today ? t(['الأرقام دي جت منين؟', 'Where do these figures come from?']) : t([`الأرقام زي ما كانت يوم ${dateText(m.date, lang)}`, `The figures as they were on ${dateText(m.date, lang)}`])}</summary><Figures cards={m.cards} lang={lang} /></details> : null}
         {m.noted?.map(n => <p className="s" key={n}>{t(['هفتكر: ', 'I will remember: '])}{n} <Link className="back" href="/assistant/memory">{t(['عدّل', 'Edit'])}</Link></p>)}
         {m.error ? <p className="err">{m.error}</p> : null}</div>}</Fragment>)}<div ref={end} /></div>
+    </div>
+    <div className="chatfoot">{list.length && !(on && rest) ? <div className="chips">{READY.map(([k, name]) => <button key={k} type="button" className="pill" disabled={busy} onClick={() => ask(k, t(name))}>{t(name)}</button>)}</div> : null}
     {on ? <form className="askbar" onSubmit={e => { e.preventDefault(); if (text.trim() && !busy) void send(text.trim()); }}><textarea rows={1} value={text} maxLength={1000} disabled={!rest} dir="auto" aria-label={t(['رسالتك', 'Your message'])} placeholder={rest ? t(['اكتب رسالتك', 'Write a message']) : t(['خلصت رسايل النهارده', 'No messages left today'])} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
-      {busy ? <button type="button" className="btn" onClick={() => stop.current?.abort()}>{t(['وقّف', 'Stop'])}</button> : <button className="btn p" disabled={!rest || !text.trim()}>{t(['ابعت', 'Send'])}</button>}</form> : null}
+      {busy ? <button type="button" className="sendbtn" aria-label={t(['وقّف', 'Stop'])} onClick={() => stop.current?.abort()}><Icon n="stop" /></button> : <button className="sendbtn" aria-label={t(['ابعت', 'Send'])} disabled={!rest || !text.trim()}><Icon n="send" /></button>}</form> : null}
     {on && rest < 8 ? <p className="s">{t([`فاضل ${rest} من ${limit} رسالة النهارده.`, `${rest} of ${limit} messages left today.`])}</p> : null}
-    {list.length && on && rest ? null : <div className="chips">{READY.map(([k, name]) => <button key={k} type="button" className="btn t" disabled={busy} onClick={() => void (on && rest ? send(t(name)) : local(k, t(name)))}>{t(name)}</button>)}</div>}
+    </div>
   </div>;
 }
 
 export function Agree({ lang }: { lang: Lang }) {
   const t = tr(lang), a = useAction(lang), [yes, setYes] = useState(false);
-  return <section className="card mb"><h2>{t(['قبل ما نبدأ كلام', 'Before we start talking'])}</h2><label className="agree"><input type="checkbox" checked={yes} onChange={e => setYes(e.target.checked)} /><span>{t(CHAT_CONSENT)}</span></label><p className="s" style={{ marginTop: 10 }}>{t(['لو مش عايز، استخدم الأسئلة الجاهزة تحت. دي مش بتبعت حاجة برّه محفظتى.', 'If you would rather not, use the ready questions below. They send nothing outside Mahfazty.'])}</p><div className="act gap"><button className="btn p" disabled={!yes || a.pending} onClick={() => a.run(agreeAssistant)}>{t(['موافق، ابدأ', 'I agree, start'])}</button></div><Problem text={a.error} /></section>;
+  return <section className="card agreebox"><h2>{t(['قبل ما نبدأ كلام', 'Before we start talking'])}</h2><label className="agree"><input type="checkbox" checked={yes} onChange={e => setYes(e.target.checked)} /><span>{t(CHAT_CONSENT)}</span></label><p className="s" style={{ marginTop: 10 }}>{t(['لو مش عايز، استخدم الأسئلة الجاهزة تحت. دي مش بتبعت حاجة برّه محفظتى.', 'If you would rather not, use the ready questions below. They send nothing outside Mahfazty.'])}</p><div className="act gap"><button className="btn p" disabled={!yes || a.pending} onClick={() => a.run(agreeAssistant)}>{t(['موافق، ابدأ', 'I agree, start'])}</button></div><Problem text={a.error} /></section>;
 }
 /** A button that asks once more before it deletes or turns something off. */
 export function Sure({ lang, name, sure, what, id }: { lang: Lang; name: string; sure: string; what: 'chat' | 'chats' | 'memory' | 'memories' | 'stop'; id?: string }) {

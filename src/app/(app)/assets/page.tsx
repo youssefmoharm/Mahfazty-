@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ClearAssets } from '@/components/buttons';
+import { Filters } from '@/components/filters';
 import { Sources } from '@/components/sources';
 import { Allocation, AssetRow, Dot, Empty, Gain, Num } from '@/components/ui';
 import { CATEGORY, CURRENCY, dateText } from '@/lib/i18n';
 import { circleState } from '@/lib/savings';
 import { D, rateOf, value } from '@/lib/ledger';
-import { CATEGORIES } from '@/lib/types';
+import { CATEGORIES, type Category } from '@/lib/types';
 import { openBook } from '@/server/book';
 
 export const metadata: Metadata = { title: 'الأصول' };
@@ -19,18 +20,21 @@ export default async function Assets({ searchParams }: { searchParams: Promise<R
   const present = CATEGORIES.filter(k => held.some(h => h.asset.category === k)), type = present.find(k => k === one('type')), sort = one('sort') === 'gain' ? 'gain' : 'value', word = one('q').trim().toLowerCase();
   const by = sort === 'gain' ? (a: (typeof held)[0], b: (typeof held)[0]) => (b.gain ?? new D(-1e15)).cmp(a.gain ?? new D(-1e15)) : (a: (typeof held)[0], b: (typeof held)[0]) => (b.value ?? new D(0)).cmp(a.value ?? new D(0));
   const found = held.filter(h => (!type || h.asset.category === type) && h.asset.name.toLowerCase().includes(word)).sort(by);
+  // Two columns filled evenly, so a long group never leaves a hole beside it.
+  const columns: { k: Category; list: typeof found }[][] = [[], []], tall = [0, 0];
+  for (const k of CATEGORIES) { const list = found.filter(h => h.asset.category === k), i = tall[1]! < tall[0]! ? 1 : 0; if (list.length) { columns[i]!.push({ k, list }); tall[i]! += list.length + 1; } }
   const href = (k?: string) => `/assets?${new URLSearchParams({ ...(k ? { type: k } : {}), ...(word ? { q: one('q') } : {}), ...(sort === 'gain' ? { sort } : {}) })}`;
   const debts = portfolio.liabilities.map(l => ({ l, d: totals.ledger.debts.get(l.id)! })).filter(x => x.d.count), circles = new Set(book.plans.circles.map(c => c.liabilityId));
   return <>
-    {portfolio.assets.length ? <div className="act topright"><ClearAssets small lang={view.lang} assets={portfolio.assets.length} transactions={portfolio.transactions.filter(x => !x.liabilityId).length} days={book.snapshots.length} debts={portfolio.liabilities.length} /></div> : null}
+    {portfolio.assets.length ? <div className="eyebrow"><ClearAssets small lang={view.lang} assets={portfolio.assets.length} transactions={portfolio.transactions.filter(x => !x.liabilityId).length} days={book.snapshots.length} debts={portfolio.liabilities.length} /></div> : null}
     <div className="hero"><div><h1>{t(['الأصول', 'Assets'])}</h1><p className="s">{t(['كل اللي تملكه، قبل خصم الالتزامات.', 'Everything you own, before liabilities.'])}</p><div className="big"><Num>{f.whole(totals.totalAssets)}</Num> <small>{f.unit}</small></div></div><div className="act"><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></div></div>
     {totals.totalAssets.gt(0) ? <Allocation totals={totals} /> : null}
-    {held.length ? <form className="filters" style={{ maxWidth: 'none' }}><div className="seg" role="group" aria-label={t(['النوع', 'Type'])}>{[undefined, ...present].map(k => <Link key={k ?? 'all'} className="btn t" style={{ borderRadius: 99, ...(k === type ? { background: 'var(--primary)', color: 'var(--on-primary)' } : {}) }} aria-current={k === type ? 'true' : undefined} href={href(k)}>{k ? t(CATEGORY[k]) : t(['الكل', 'All'])}</Link>)}</div>
-      {type ? <input type="hidden" name="type" value={type} /> : null}<input type="search" name="q" defaultValue={one('q')} placeholder={t(['دوّر على أصل', 'Find an asset'])} aria-label={t(['دوّر على أصل', 'Find an asset'])} /><select name="sort" defaultValue={sort} aria-label={t(['الترتيب', 'Sort'])}><option value="value">{t(['الأعلى قيمة', 'Highest value'])}</option><option value="gain">{t(['الأعلى مكسب', 'Highest gain'])}</option></select><button className="btn">{t(['اعرض', 'Show'])}</button></form> : null}
+    {held.length ? <><nav className="pills" aria-label={t(['النوع', 'Type'])}>{[undefined, ...present].map(k => <Link key={k ?? 'all'} className="pill" aria-current={k === type ? 'true' : undefined} href={href(k)} scroll={false}>{k ? t(CATEGORY[k]) : t(['الكل', 'All'])}</Link>)}</nav>
+      {held.length > 3 ? <Filters action="/assets" go={t(['دوّر', 'Search'])}>{type ? <input type="hidden" name="type" value={type} /> : null}<input type="search" name="q" defaultValue={one('q')} placeholder={t(['دوّر على أصل', 'Find an asset'])} aria-label={t(['دوّر على أصل', 'Find an asset'])} /><select name="sort" defaultValue={sort} aria-label={t(['الترتيب', 'Sort'])}><option value="value">{t(['الأعلى قيمة', 'Highest value'])}</option><option value="gain">{t(['الأعلى مكسب', 'Highest gain'])}</option></select></Filters> : null}</> : null}
     {!held.length ? <Empty title={t(['لسه مفيش أصول', 'No assets yet'])} text={t(['أول أصل تضيفه هيظهر هنا.', 'The first asset you add appears here.'])}><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></Empty>
-      : !found.length ? <Empty title={t(['مفيش أصل مطابق', 'No asset matches'])} text={t(['جرّب كلمة تانية أو اختار الكل.', 'Try another word, or choose All.'])} />
+      : !found.length ? <Empty title={t(['مفيش أصل مطابق', 'No asset matches'])} text={t(['جرّب كلمة تانية أو اختار الكل.', 'Try another word, or choose All.'])}><Link className="btn" href="/assets">{t(['شوف كل الأصول', 'See all assets'])}</Link></Empty>
       : sort === 'gain' ? <section className="card">{found.map(h => <AssetRow key={h.asset.id} {...{ h, f, today }} />)}</section>
-      : <div className="cards" style={{ margin: 0 }}>{CATEGORIES.filter(k => found.some(h => h.asset.category === k)).map(k => { const list = found.filter(h => h.asset.category === k); return <section className="card" key={k}><div className="ghead"><Dot c={k} /><h2>{t(CATEGORY[k])}</h2><b className="n">{f.whole(list.reduce((s, h) => s.plus(h.value ?? 0), new D(0)))}</b></div>{list.map(h => <AssetRow key={h.asset.id} {...{ h, f, today }} />)}</section>; })}</div>}
+      : <div className="cards">{columns.map((kinds, i) => <div className="stack" key={i}>{kinds.map(({ k, list }) => <section className="card" key={k}><div className="ghead"><Dot c={k} /><h2>{t(CATEGORY[k])}</h2><b className="n">{f.whole(list.reduce((s, h) => s.plus(h.value ?? 0), new D(0)))}</b></div>{list.map(h => <AssetRow key={h.asset.id} {...{ h, f, today }} />)}</section>)}</div>)}</div>}
     {sold.length ? <section className="card gap"><h2>{t(['بعتها أو خلصت', 'Sold or finished'])}</h2>{sold.map(h => <Link className="item" key={h.asset.id} href={`/assets/${h.asset.id}`}><b>{h.asset.name}</b><span className="s"><Gain g={h.position.realised} f={f} /></span></Link>)}</section> : null}
     <section className="card gap" id="liabilities"><div className="ghead"><h2>{t(['الالتزامات', 'Liabilities'])}</h2><b className="n">{f.whole(totals.totalLiabilities.neg())}</b></div>
       {debts.map(({ l, d }) => { const rate = rateOf(l.currency, market); return <div className="item" key={l.id}><b>{circles.has(l.id) ? l.name : <Link href={`/debts/${l.id}`}>{l.name}</Link>}</b><b className="n">{rate ? f.whole(d.balance.times(rate).neg()) : '—'}</b><span className="s">{d.lastPaid ? t(['آخر سداد ', 'Last repaid ']) + dateText(d.lastPaid, view.lang) : t(['لسه مفيش سداد', 'No repayments yet'])}{l.currency !== 'EGP' ? <> · <Num>{f.own(d.balance)}</Num> {t(CURRENCY[l.currency])}</> : null}</span></div>; })}

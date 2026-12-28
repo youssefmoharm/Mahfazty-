@@ -17,7 +17,7 @@ export function SavingsPage({ book, h }: { book: Book; h: Valued }) {
   const every = portfolio.transactions.filter(x => x.assetId === a.id || (circle && x.liabilityId === circle.liabilityId)), row = (k: string, v: React.ReactNode) => <><dt>{k}</dt><dd>{v}</dd></>;
   const day = (d: string) => dateText(d, view.lang), money = (x: D) => <><Num>{f.own(x)}</Num> {t(CURRENCY[a.currency])}</>;
   const list = newest(every.filter(x => !x.deletedAt));
-  const clear = <ClearAsset lang={view.lang} id={a.id} name={a.name} transactions={every.filter(x => !x.accountId).length} linked={every.filter(x => x.accountId).length} />;
+  const clear = <ClearAsset small lang={view.lang} id={a.id} name={a.name} transactions={every.filter(x => !x.accountId).length} linked={every.filter(x => x.accountId).length} />;
   const head = (big: D, note: React.ReactNode, act: React.ReactNode) => <><Link className="back" href="/assets">{t(['كل الأصول', 'All assets'])}</Link>
     <div className="hero"><div><h1>{a.name}</h1><p className="s">{certificate ? t(['شهادة ادخار', 'Bank certificate']) : t(['جمعية', 'Savings circle'])}</p><div className="big"><Num>{f.whole(big)}</Num> <small>{f.unit}</small></div><p className="s">{note}</p><Rename id={a.id} name={a.name} lang={view.lang} /></div><div className="act">{act}{clear}</div></div></>;
   const history = <section className="card"><h2>{t(['المعاملات', 'Transactions'])}</h2>{list.length ? list.map(x => <TxRow key={x.id} x={x} p={portfolio} f={f} totals={totals} />) : <p className="s">{t(['لسه مفيش.', 'None yet.'])}</p>}</section>;

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
+import Link from 'next/link';
 import { after } from 'next/server';
 import { Live } from '@/components/live';
-import { Nav, TopLinks } from '@/components/nav';
+import { Icon } from '@/components/icons';
+import { SideNav, TabBar, TopLinks } from '@/components/nav';
 import { Logo } from '@/components/ui';
 import { setLook } from '@/app/actions/account';
 import { requirePerson } from '@/server/auth';
@@ -25,19 +27,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <body>
         <a className="skip" href="#main">{t('روح للمحتوى', 'Skip to content')}</a>
         <div className="app">
-          <nav className="side" aria-label={t('القائمة', 'Main')}><Logo lang={lang} mark /><Nav lang={lang} /></nav>
+          <nav className="side" aria-label={t('القائمة', 'Main')}><Logo lang={lang} mark /><SideNav lang={lang} /></nav>
           <main className="main" id="main">
-            <div className="top"><span className="logo"><Logo lang={lang} /></span>
+            <div className="top"><Link className="logo" href="/overview"><Logo lang={lang} /></Link>
               <form className="tools" action={setLook} style={{ maxWidth: 'none' }}>
                 <TopLinks lang={lang} alerts={alerts} />
-                <button className="btn t" name="lang" value={lang === 'ar' ? 'en' : 'ar'} lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? 'English' : 'العربية'}</button>
-                {theme === 'system' ? null : <button className="btn t" name="theme" value={theme === 'dark' ? 'light' : 'dark'}>{theme === 'dark' ? t('فاتح', 'Light') : t('داكن', 'Dark')}</button>}
+                <button className="iconbtn text wideonly" name="lang" value={lang === 'ar' ? 'en' : 'ar'} lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? 'English' : 'العربية'}</button>
+                {theme === 'system' ? null : <button className="iconbtn wideonly" name="theme" value={theme === 'dark' ? 'light' : 'dark'} aria-label={theme === 'dark' ? t('المظهر الفاتح', 'Light theme') : t('المظهر الداكن', 'Dark theme')}><Icon n={theme === 'dark' ? 'sun' : 'moon'} /></button>}
               </form>
             </div>
             {children}
           </main>
         </div>
-        <nav className="tabs" aria-label={t('الأقسام', 'Sections')}><Nav lang={lang} tabs /></nav>
+        <nav className="tabs" aria-label={t('الأقسام', 'Sections')}><TabBar lang={lang} /></nav>
         <Live />
       </body>
     </html>
