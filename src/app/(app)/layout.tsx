@@ -7,6 +7,7 @@ import { Live } from '@/components/live';
 import { Icon } from '@/components/icons';
 import { Feedback } from '@/components/feedback';
 import { Find, FindButton } from '@/components/find';
+import { Undo } from '@/components/undo';
 import { SectionTabs, SideNav, TabBar, TopLinks } from '@/components/nav';
 import { Moving } from '@/components/moving';
 import { Type } from '@/components/type';
@@ -14,6 +15,7 @@ import { Logo } from '@/components/ui';
 import { setLook } from '@/app/actions/account';
 import { CATEGORY, tr, type Lang } from '@/lib/i18n';
 import { requirePerson } from '@/server/auth';
+import { locale } from '@/server/locale';
 import { openAlerts } from '@/server/alerts';
 import { openBook } from '@/server/book';
 import { refreshIfOld } from '@/server/prices';
@@ -31,14 +33,14 @@ const Bell = async ({ lang }: { lang: Lang }) => <TopLinks lang={lang} alerts={a
 const Search = async ({ lang }: { lang: Lang }) => <Find lang={lang} assets={await openBook().then(b => b.portfolio.assets.map(a => ({ id: a.id, name: a.name, kind: tr(lang)(CATEGORY[a.category]) })), () => [])} />;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { profile: { lang, theme } } = await requirePerson(), t = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { profile: { lang, theme } } = await requirePerson(), { comfort } = await locale(), t = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   after(refreshIfOld);
   return (
-    <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-theme={theme === 'system' ? undefined : theme}>
+    <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} data-theme={theme === 'system' ? undefined : theme} data-comfort={comfort || undefined}>
       <body>
         <a className="skip" href="#main">{t('روح للمحتوى', 'Skip to content')}</a>
         <div className="app">
-          <nav className="side" aria-label={t('القائمة', 'Main')}><Logo lang={lang} mark /><SideNav lang={lang} /></nav>
+          <nav className="side" aria-label={t('القائمة', 'Main')}><Logo lang={lang} mark /><SideNav lang={lang} comfort={comfort} /></nav>
           <main className="main" id="main">
             <div className="top"><Link className="logo" href="/overview"><Logo lang={lang} /></Link>
               <div className="tools"><FindButton lang={lang} /></div><form className="tools" action={setLook} style={{ maxWidth: 'none' }}>
@@ -53,7 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <nav className="tabs" aria-label={t('الأقسام', 'Sections')}><TabBar lang={lang} /></nav>
         <Suspense fallback={<Find lang={lang} assets={[]} />}><Search lang={lang} /></Suspense>
-        <Live /><Counter /><Suspense><Moving /></Suspense><Type lang={lang} />
+        <Undo lang={lang} /><Live /><Counter /><Suspense><Moving /></Suspense><Type lang={lang} />
       </body>
     </html>
   );

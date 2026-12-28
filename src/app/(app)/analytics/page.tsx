@@ -13,7 +13,7 @@ import { openBook } from '@/server/book';
 import { openHistory } from '@/server/history';
 
 export const metadata: Metadata = { title: 'التحليلات' };
-const PERIODS: [string, Pair, number][] = [['1m', ['شهر', '1M'], 30], ['3m', ['3 شهور', '3M'], 91], ['6m', ['6 شهور', '6M'], 182], ['1y', ['سنة', '1Y'], 365], ['all', ['من الأول', 'Since the start'], 0]];
+const PERIODS: [string, Pair, number][] = [['1m', ['شهر', '1M'], 30], ['6m', ['6 شهور', '6M'], 182], ['1y', ['سنة', '1Y'], 365], ['all', ['من الأول', 'Since the start'], 0]];
 const ZERO = new D(0), before = (list: DayPoint[], d: string) => list.filter(p => p.date <= d).at(-1);
 
 /** Bars either side of a zero line. Each row always carries its name and signed value. */
@@ -25,9 +25,9 @@ function Bars({ rows }: { rows: { key: string; name: React.ReactNode; v: D; text
 export default async function Analytics({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const book = await openBook(), { totals, f, view, today } = book, { t } = f, facts = { totals, portfolio: book.portfolio, market: book.market, f }, past = await openHistory(), { from } = await searchParams, comma = t(['، ', ', ']);
   const h1 = <h1>{t(['التحليلات', 'Analytics'])}</h1>;
-  if (!totals.holdings.length) return <><div className="mb">{h1}</div><Empty title={t(['لسه مفيش حاجة نحللها', 'Nothing to analyse yet'])} text={t(['التحليلات بتبدأ من أول أصل تسجله.', 'Analytics start with the first asset you record.'])}><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></Empty></>;
+  if (!totals.holdings.length) return <><div className="mb">{h1}</div><Empty art="pyramids" title={t(['لسه مفيش حاجة نحللها', 'Nothing to analyse yet'])} text={t(['التحليلات بتبدأ من أول أصل تسجله.', 'Analytics start with the first asset you record.'])}><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></Empty></>;
 
-  const period = PERIODS.find(p => p[0] === from) ?? PERIODS[4]!, all = past.all, now = all.at(-1), starts = period[2] ? shiftDay(today, -period[2]) : '';
+  const period = PERIODS.find(p => p[0] === from) ?? PERIODS[3]!, all = past.all, now = all.at(-1), starts = period[2] ? shiftDay(today, -period[2]) : '';
   // Before the first purchase there was nothing: no money in, and nothing it was worth.
   const start = (starts && before(all, starts)) || null, was = { value: start?.value ?? ZERO, paid: start?.paid ?? ZERO, profit: start?.profit ?? ZERO };
   const added = now ? now.paid.minus(was.paid) : ZERO, market = now ? now.profit.minus(was.profit) : ZERO;

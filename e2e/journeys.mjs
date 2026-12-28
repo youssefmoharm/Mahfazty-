@@ -1,32 +1,35 @@
 // What people do once they are inside. Prices in these journeys: gold 6,000 a pure gram, dollar 50, euro 55.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
+import { allAtOnce, walk } from './walk.mjs';
 
 export default async function journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies, asked, newPhone }) {
   const { page } = a, form = page.locator('main form').last();
   const worth = async want => { await page.goto('/overview'); const s = await page.locator('.hero .big').innerText(); assert.ok(s.includes(want), `net worth is ${s}, expected ${want}`); };
   const pick = name => page.getByRole('button', { name, exact: true }).click(), save = () => form.locator('.act button.p').click();
   const fill = async values => { for (const [k, v] of Object.entries(values)) { const x = page.locator(`#f-${k}`); (await x.evaluate(e => e.tagName)) === 'SELECT' ? await x.selectOption(/^[0-9a-f-]{36}$|^[A-Z]{3}$|^$/.test(v) ? v : { label: v }) : await x.fill(v); } };
-  const add = async (kind, picks, values, more) => { await page.goto(`/assets/new/${kind}`); for (const p of picks) await pick(p); if (more) await page.locator('form details summary').click(); await fill(values); await save(); await page.waitForURL(/\/assets\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
-  const record = async (type, values) => { await page.goto(`/transactions/new?type=${type}`); await fill(values); await save(); await page.waitForURL(/\/transactions\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
+  const add = async (kind, picks, values) => { await page.goto(`/assets/new/${kind}`); await walk(page, values, picks); await save(); await page.waitForURL(/\/assets\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
+  const record = async (type, values) => { await page.goto(`/transactions/new?type=${type}`); await walk(page, values); await save(); await page.waitForURL(/\/transactions\/[0-9a-f-]{36}$/); return page.url().split('/').pop(); };
   const NAMES = /رخصة العربية|منى|عربية|شهادة البنك|جمعية الشغل|التوفير|المحفظة|دولارات|شقة المعادي|قرض البنك|العربية|ذهب عيار 21 مشغولات/g;
+  /** Opens a page from “All tools”: its section first, then the page. */
+  const tool = async href => { await page.goto('/tools'); const fold = page.locator('.folds details').filter({ has: page.locator(`a[href="${href}"]`) }); await fold.locator('summary').click(); await fold.locator(`a[href="${href}"]`).click(); };
   let gold, sale, first;
 
   await step('cash, gold and dollars add up', async () => {
-    await page.goto('/assets/new/cash'); await save(); await page.locator('.err').first().waitFor();
+    await allAtOnce(a.context, site, true); await page.goto('/assets/new/cash'); await save(); await page.locator('.err').first().waitFor(); await allAtOnce(a.context, site, false);
     await add('cash', [], { quantity: '١٠٠٬٠٠٠', name: 'التوفير' }); await worth('100,000');
-    await page.goto('/assets/new/gold'); await pick('مشغولات'); await fill({ quantity: '10', cost: '40000', acquiredOn: '2020-01-01' }); await page.getByText('152,500').first().waitFor(); await shot(page, 'gold-form');
+    await page.goto('/assets/new/gold'); await walk(page, { quantity: '10', cost: '40000', acquiredOn: '2020-01-01' }, ['مشغولات']); await page.getByText('152,500').first().waitFor(); await shot(page, 'gold-form');
     gold = await add('gold', ['مشغولات'], { quantity: '10', cost: '40000', acquiredOn: '2020-01-01' }); await has(page, '52,500', '12,500', 'MetalCharts', 'المصنعية'); await worth('152,500');
     await add('cash', ['دولار'], { quantity: '1000', name: 'دولارات', cost: '48000' }); await worth('202,500');
-    await add('real_estate', [], { name: 'شقة المعادي', price: '2000000', own: '50', cost: '900000' }, true); await worth('1,202,500');
+    await add('real_estate', [], { name: 'شقة المعادي', price: '2000000', own: '50', cost: '900000' }); await worth('1,202,500');
   });
   await step('gold bought on a past day is split into metal and making charge', async () => {
-    await page.goto('/assets/new/gold'); await pick('عيار 18'); await pick('جنيهات وعملات'); await fill({ quantity: '2' }); await save(); await page.locator('#e-cost').waitFor(); assert.match(page.url(), /new\/gold/);
+    await allAtOnce(a.context, site, true); await page.goto('/assets/new/gold'); await pick('عيار 18'); await pick('جنيهات وعملات'); await fill({ quantity: '2' }); await save(); await page.locator('#e-cost').waitFor(); assert.match(page.url(), /new\/gold/);
     await fill({ cost: '11800', acquiredOn: '2025-11-11' }); await page.waitForFunction(() => document.querySelector('#f-dayPrice').value === '3750' && document.querySelector('#f-making').value === '4300'); await shot(page, 'gold-bought');
     await fill({ making: '1000' }); assert.equal(await page.inputValue('#f-dayPrice'), '5400'); await fill({ making: '' }); await pick('عيار 21');
     await fill({ cost: '8000' }); await page.getByText('اللي دفعته أقل من سعر المعدن').waitFor(); await shot(page, 'gold-short'); await fill({ cost: '9800' });
     await save(); await page.waitForURL(/\/assets\/[0-9a-f-]{36}$/); await has(page, '4,375', '8,750', '1,050', '9,800', '10,500', 'تقدير', 'currency-api'); await shot(page, 'gold-split');
-    await page.getByRole('link', { name: 'عدّل بيانات الشرا' }).click(); await page.waitForURL('**/edit'); await fill({ making: '700' }); await shot(page, 'gold-edit'); await save(); await page.waitForURL(/transactions\/[0-9a-f-]{36}$/); await has(page, '700'); const tx = page.url();
+    await allAtOnce(a.context, site, false); await page.getByRole('link', { name: 'عدّل بيانات الشرا' }).click(); await page.waitForURL('**/edit'); await fill({ making: '700' }); await shot(page, 'gold-edit'); await save(); await page.waitForURL(/transactions\/[0-9a-f-]{36}$/); await has(page, '700'); const tx = page.url();
     await page.getByRole('link', { name: /ذهب عيار 21/ }).click(); await page.waitForURL(/assets\//); await has(page, '4,550', '9,100', '700');
     // An asset saved before the price was required asks for it.
     await owner.query('update app.transactions set cost = null, making = null where id = $1', [tx.split('/').pop()]); await page.reload(); await page.getByRole('link', { name: 'اكتب سعر الشرا' }).waitFor(); await shot(page, 'gold-missing');
@@ -38,11 +41,12 @@ export default async function journeys({ a, b, join, has, shot, day, owner, env,
     sale = await record('sell', { assetId: gold, quantity: '5', amount: '27000', accountId: 'التوفير' }); await has(page, '4,500'); await worth('1,205,750');
     await record('borrow', { name: 'قرض البنك', amount: '30000' }); await worth('1,175,750');
     await record('repay', { amount: '10000', accountId: 'التوفير' }); await worth('1,175,750');
-    await add('cash', [], { quantity: '1000', name: 'المحفظة' }); await worth('1,176,750');
+    // The form remembers the dollars added last, so pounds are chosen again.
+    await add('cash', ['جنيه'], { quantity: '1000', name: 'المحفظة' }); await worth('1,176,750');
     await record('transfer', { assetId: 'التوفير', toAssetId: 'المحفظة', amount: '5000' }); await has(page, 'مش بيتحسب فلوس جديدة'); await worth('1,176,750');
   });
   await step('selling more than you hold is refused', async () => {
-    await page.goto('/transactions/new?type=sell'); await fill({ assetId: gold, quantity: '500', amount: '1' }); await save(); await page.locator('.err').first().waitFor(); assert.match(page.url(), /new/);
+    await page.goto('/transactions/new?type=sell'); await walk(page, { assetId: gold, quantity: '500', amount: '1' }); await page.locator('.err').first().waitFor(); assert.match(page.url(), /new/);
   });
   await step('editing, deleting and restoring keep a history', async () => {
     await page.goto(`/transactions/${sale}/edit`); await shot(page, 'edit'); await fill({ amount: '28000' }); await save(); await page.waitForURL(`**/transactions/${sale}`); await page.getByText('اتعدلت').waitFor(); await has(page, '27,000', '5,500'); await worth('1,177,750');
@@ -71,12 +75,12 @@ export default async function journeys({ a, b, join, has, shot, day, owner, env,
     assert.equal((await fetch(`${site}/api/cron/prices`)).status, 401); const r = await fetch(`${site}/api/cron/prices`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } }); const out = await r.json(); assert.equal(r.status, out.prices.saved.length ? 200 : 500); console.log('     hourly:', JSON.stringify(out));
     await page.goto('/analytics'); await has(page, 'مكسب'); await page.goto('/markets'); await has(page, '6,000.00', '5,250.00', '4,500.00', '+100.00', 'MetalCharts', 'شقة المعادي', 'مش بتتحدّث لوحدها');
     await page.locator('a.item', { hasText: 'عيار 21' }).click(); await page.waitForURL('**/markets/gold?k=875'); await has(page, '5,250.00', '+87.50', 'ذهب عيار 21'); assert.equal((await page.goto('/markets/nothing')).status(), 404);
-    await page.goto('/analytics'); await has(page, 'الفلوس اللي حطيتها', 'أداء كل أصل', 'مش نصيحة استثمار', 'من غير تاريخ شرا'); await page.locator('a.pill', { hasText: '3 شهور' }).click(); await page.waitForURL('**/analytics?from=3m'); await page.locator('a.pill[aria-current=true]', { hasText: '3 شهور' }).waitFor();
+    await page.goto('/analytics'); await has(page, 'الفلوس اللي حطيتها', 'أداء كل أصل', 'مش نصيحة استثمار', 'من غير تاريخ شرا'); await page.locator('a.pill', { hasText: '6 شهور' }).click(); await page.waitForURL('**/analytics?from=6m'); await page.locator('a.pill[aria-current=true]', { hasText: '6 شهور' }).waitFor();
     await page.goto('/alerts'); await has(page, 'عقارات'); await owner.query("update app.market_prices set observed_at = observed_at - interval '2 days' where symbol = 'gold'"); await page.reload(); await has(page, 'الدهب'); await page.goto('/markets'); await has(page, 'غير محدّث'); await shot(page, 'markets-old'); await owner.query("update app.market_prices set observed_at = observed_at + interval '2 days' where symbol = 'gold'");
     const size = page.viewportSize();
     for (const lang of ['ar', 'en']) for (const [name, width, height] of [['desktop', 1280, 900], ['phone', 375, 740]]) {
       await page.setViewportSize({ width, height });
-      for (const [n, u] of [['markets', '/markets'], ['market', '/markets/gold?k=875'], ['analytics', '/analytics'], ['analytics-3m', '/analytics?from=3m'], ['alerts', '/alerts'], ['overview', '/overview'], ['asset', `/assets/${gold}`]]) {
+      for (const [n, u] of [['markets', '/markets'], ['market', '/markets/gold?k=875'], ['analytics', '/analytics'], ['analytics-6m', '/analytics?from=6m'], ['alerts', '/alerts'], ['overview', '/overview'], ['asset', `/assets/${gold}`]]) {
         await page.goto(u); if ((await page.getAttribute('html', 'lang')) !== lang) { await page.setViewportSize({ width: 1280, height: 900 }); await page.click('button[name=lang]'); await page.locator(`html[lang=${lang}]`).waitFor(); }
         await shot(page, `new-${n}-${name}-${lang}`); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${u} scrolls sideways on ${name} ${lang}`);
         if (lang === 'en') { const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g); assert.equal(left, null, `Arabic left in ${u}: ${left}`); }
@@ -102,7 +106,7 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
     await p.goto('/transactions'); await has(p, 'لسه مفيش معاملات');
     const copy = await (await b.context.request.get('/api/export')).text(); assert.ok(!copy.includes('شقة المعادي') && copy.includes('karim'));
     assert.ok((await (await a.context.request.get('/api/export')).text()).includes('شقة المعادي'));
-    await p.goto('/assets/new/cash'); await p.fill('#f-quantity', '5000'); await p.fill('#f-name', 'كاش'); await p.locator('main form .act button.p').click(); await p.waitForURL(/assets\/[0-9a-f-]{36}$/);
+    await p.goto('/assets/new/cash'); await walk(p, { quantity: '5000', name: 'كاش' }); await p.locator('main form .act button.p').click(); await p.waitForURL(/assets\/[0-9a-f-]{36}$/);
     for (const u of ['/overview', '/assets', '/transactions', '/transactions/new', '/settings']) { await p.goto(u); await shot(p, `phone${u.replaceAll('/', '-')}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${u} scrolls sideways on a phone`); }
   });
   await step('sign out, forgotten password, and back in', async () => {
@@ -139,8 +143,8 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
   // What the person and the assistant wrote stays in the language it was written in.
   const everywhere = async pages => { const size = page.viewportSize(); for (const lang of ['en', 'ar']) { await page.goto('/overview'); if ((await page.locator('html').getAttribute('lang')) !== lang) { await page.setViewportSize({ width: 1280, height: 900 }); await page.click('button[name=lang]'); await page.locator(`html[lang=${lang}]`).waitFor(); } for (const [w, h, n] of [[1280, 900, 'desktop'], [375, 740, 'phone']]) { await page.setViewportSize({ width: w, height: h }); for (const [k, u] of pages) { await page.goto(u); await shot(page, `t-${k}-${n}-${lang}`); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${u} scrolls sideways`); if (lang === 'en') { const own = await page.locator('.q, .words, .talk .card, .chips bdi, [dir=auto], .alert a bdi').allInnerTexts(), left = own.reduce((x, y) => x.replace(y, ''), await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g); assert.equal(left, null, `Arabic left in ${u}: ${left}`); } } } } await page.setViewportSize(size); };
   await step('zakat follows the rules the person picks, and goals show how far along they are', async () => {
-    await everywhere([['tools', '/tools'], ['zakat', '/zakat'], ['goals-empty', '/goals'], ['goal-form', '/goals/new']]);
-    await page.goto('/tools'); await page.getByRole('link', { name: /حاسبة الزكاة/ }).click(); await page.waitForURL('**/zakat'); await has(page, 'النصاب النهارده', '446,250', 'مش فتوى'); await page.selectOption('#nisab', 'silver'); await page.fill('#since', '2025-01-01'); await page.selectOption('#dates', 'together'); await page.getByRole('button', { name: 'احفظ واحسب' }).click(); await page.waitForFunction(() => document.querySelector('#nisab')?.value === 'silver' && document.querySelector('#since')?.value === '2025-01-01');
+    await everywhere([['tools', '/tools'], ['zakat', '/zakat'], ['goals-empty', '/goals'], ['goal-form', '/goals/new'], ['steps-gold', '/assets/new/gold'], ['steps-tx', '/transactions/new'], ['assets-rows', '/assets'], ['transactions-rows', '/transactions'], ['kinds', '/assets/new']]);
+    await tool('/zakat'); await page.waitForURL('**/zakat'); await has(page, 'النصاب النهارده', '446,250', 'مش فتوى'); await page.selectOption('#nisab', 'silver'); await page.fill('#since', '2025-01-01'); await page.selectOption('#dates', 'together'); await page.getByRole('button', { name: 'احفظ واحسب' }).click(); await page.waitForFunction(() => document.querySelector('#nisab')?.value === 'silver' && document.querySelector('#since')?.value === '2025-01-01');
     const box = page.locator('.pickrow input[type=checkbox]:checked').first(), id = await box.getAttribute('value'); await box.uncheck(); await page.getByRole('button', { name: 'احفظ واحسب' }).click(); await page.locator(`input[name=own-${id}]`).waitFor({ state: 'attached' }); assert.equal(await page.locator(`input[value="${id}"][name=pick]`).isChecked(), false); await page.locator(`input[value="${id}"][name=pick]`).check(); await page.getByRole('button', { name: 'احفظ واحسب' }).click(); await page.locator(`input[name=own-${id}]`).waitFor({ state: 'detached' });
     await page.goto('/goals'); await page.getByRole('link', { name: 'أضف هدف' }).click(); await page.waitForURL('**/goals/new'); await save(); await page.locator('.err').first().waitFor(); await fill({ name: 'عربية', target: '10000000' }); await page.fill('#f-dueOn', day(365)); await page.locator('.pickrow input').first().check(); await save(); await page.waitForURL('**/goals'); await has(page, 'عربية', '10,000,000', 'محتاج توفّر في الشهر');
     await everywhere([['goals', '/goals'], ['zakat2', '/zakat']]);
@@ -190,7 +194,7 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
       await page.goto('/settings'); await page.locator('.pick button[name=lang][value=en]').click(); await html('en'); await page.locator('.pick button[name=lang][value=ar]').click(); await html('ar');
       await page.goto('/overview'); assert.equal(await page.locator('.top button[name=lang]').isVisible(), n === 'desktop');
     }
-    for (const u of ['/transactions', '/markets', '/analytics', '/settings']) { await page.goto('/tools'); await page.locator(`.toolgrid a[href="${u}"]`).click(); await page.waitForURL(`**${u}`); }
+    for (const u of ['/transactions', '/markets', '/analytics', '/settings']) { await tool(u); await page.waitForURL(`**${u}`); }
     await page.setViewportSize(size);
   });
   await step('the search finds pages, assets and questions, and the tabs lead around a section', async () => {
@@ -200,15 +204,43 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
       await open(); await finder.waitFor(); await shot(page, `find-${n}`); await finder.locator('input').fill('الزكاه'); await shot(page, `find-typed-${n}`); await page.keyboard.press('Enter'); await page.waitForURL('**/zakat'); assert.equal(await finder.count(), 0);
       await open(); await finder.locator('input').fill('ذهب عيار'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.waitForURL(/assets\/[0-9a-f-]{36}/);
       await open(); await finder.locator('input').fill('أنا كسبان كام؟'); await finder.getByRole('button', { name: /اسأل المساعد/ }).click(); await page.waitForURL('**/assistant'); await page.locator('.chat').waitFor();
-      await page.goto('/assets'); await page.locator('.sectabs').getByRole('link', { name: 'المواعيد' }).click(); await page.waitForURL('**/calendar'); const tab = page.locator('.sectabs [aria-current=page]'); await tab.filter({ hasText: 'المواعيد' }).waitFor(); const b = await tab.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= w, 'the open tab is in view');
+      await page.goto('/assets'); if (n === 'phone') { assert.equal(await page.locator('.sectabs > :visible').count(), 4); await page.locator('.sectabs').getByRole('button', { name: 'المزيد' }).click(); await page.locator('dialog[open]').getByRole('link', { name: /تقويم الفلوس/ }).click(); } else await page.locator('.sectabs').getByRole('link', { name: 'المواعيد' }).click(); await page.waitForURL('**/calendar'); const tab = page.locator('.sectabs [aria-current=page]'); await tab.filter({ hasText: 'المواعيد' }).waitFor(); const b = await tab.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= w, 'the open tab is in view');
     }
+    for (const u of ['/assets', '/analytics', '/week', '/goals', '/what-if']) { await page.goto(u); assert.ok(await page.locator('.sectabs').evaluate(e => e.scrollWidth <= e.clientWidth), `the tabs of ${u} do not fit a phone`); }
     assert.equal(asked.length, before, 'a question was sent before the person pressed send');
     await page.goto('/overview'); const big = page.locator('.hero .big'); await page.getByRole('button', { name: 'اخفي المبالغ' }).click(); await big.filter({ hasText: '••••' }).waitFor(); await page.getByRole('button', { name: 'اظهر المبالغ' }).click(); await big.filter({ hasNotText: '••••' }).waitFor();
     await page.setViewportSize(size);
   });
+  await step('a chart shows the value and the trade of any day, by mouse, finger and keyboard', async () => {
+    await page.goto('/overview'); const plot = page.locator('.worthchart .plot'), tip = plot.locator('.tip'), box = await plot.boundingBox(); assert.equal(await page.locator('.worthchart .ranges button').count(), 4);
+    await page.mouse.move(box.x + 60, box.y + 90); await tip.waitFor(); const early = await tip.innerText(); await page.mouse.move(box.x + box.width - 60, box.y + 90); assert.notEqual(await tip.innerText(), early); await shot(page, 'chart-tip'); await page.mouse.move(5, 5); await tip.waitFor({ state: 'detached' });
+    await plot.locator('.slider').focus(); await page.keyboard.press('ArrowLeft'); await tip.waitFor(); assert.match(await plot.locator('.slider').getAttribute('aria-valuetext'), /\d.*: .*\d/); assert.ok((await page.locator('.worthchart path.bought').count()) > 0, 'purchases are marked');
+    await page.goto('/assets'); await page.locator('a.item', { hasText: 'ذهب' }).first().click(); await page.waitForURL(/assets\/[0-9a-f-]{36}$/); await page.locator('.plot path.sold').first().waitFor(); await page.locator('.marks .sold').waitFor(); await shot(page, 'chart-marks');
+  });
+  await step('a row slides aside to be deleted, and what was just done can be taken back', async () => {
+    const net = async () => { await page.goto('/overview'); return page.locator('.hero .big .n').innerText(); }, was = await net(), undo = page.getByRole('button', { name: 'تراجع' }), size = page.viewportSize();
+    await add('cash', ['جنيه'], { quantity: '777', name: 'كاش' }); await undo.click(); await page.waitForURL('**/assets'); await page.getByText('رجعت زي ما كانت').waitFor(); assert.equal(await net(), was);
+    await record('withdraw', { assetId: 'التوفير', amount: '250' }); assert.notEqual(await net(), was); await page.goto('/transactions'); const row = page.locator('.swipe', { hasText: '250 جنيه' }).first(); await row.hover(); await shot(page, 'row-hover'); await row.getByRole('button', { name: /^احذف/ }).click(); await undo.waitFor(); await shot(page, 'undo'); await row.waitFor({ state: 'detached' }); assert.equal(await net(), was);
+    await page.goto('/transactions?deleted=1'); assert.equal(await page.locator('.swipe').count(), 0); await page.goto('/transactions');
+    const p = await newPhone({ hasTouch: true, isMobile: true, storageState: await a.context.storageState() }); await p.page.goto('/transactions'); const first = p.page.locator('.swipe').first(), red = first.locator('.red'); assert.ok((await red.boundingBox()).x < 0, 'the buttons wait off the side'); await first.evaluate(e => e.scrollTo({ left: -e.scrollWidth })); await p.page.waitForFunction(() => document.querySelector('.swipe .red').getBoundingClientRect().left >= 0); await shot(p.page, 'row-swiped'); assert.ok(await p.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await red.click(); await p.page.getByRole('button', { name: 'تراجع' }).click(); await p.page.getByText('رجعت زي ما كانت').waitFor(); await p.context.close(); assert.equal(await net(), was);
+    // A typed price stops following the market; taking it back goes back to it.
+    await page.goto(`/transactions/new?type=value&asset=${gold}`); await fill({ price: '5100' }); await save(); await undo.click(); await page.getByText('رجعت زي ما كانت').waitFor(); assert.equal(await net(), was); assert.equal((await owner.query('select price_mode from app.assets where id = $1', [gold])).rows[0].price_mode, 'market'); await page.setViewportSize(size);
+  });
+  await step('forms ask one question at a time, remember the last choices, and can show everything', async () => {
+    await page.goto('/assets/new/gold'); assert.equal(await page.locator('.pick [aria-pressed=true]', { hasText: 'عيار 21' }).count(), 1); await pick('التالي'); await pick('التالي'); await page.locator('#e-quantity').waitFor(); await page.fill('#f-quantity', '3'); await shot(page, 'steps-2'); await pick('التالي'); await page.locator('#f-acquiredOn').waitFor(); await pick('رجوع'); assert.equal(await page.inputValue('#f-quantity'), '3');
+    await walk(page, { acquiredOn: '2025-11-11', cost: '14000' }); await has(page, 'راجع واحفظ', 'المصنعية'); await shot(page, 'steps-review'); await pick('كل الأسئلة في صفحة واحدة'); assert.equal(await page.inputValue('#f-cost'), '14000'); await page.waitForTimeout(500); await page.goto('/transactions/new'); await page.locator('#f-date').waitFor(); await pick('سؤال سؤال'); await page.locator('.stepcount').waitFor(); await page.waitForTimeout(500);
+  });
+  await step('the comfort mode enlarges the text and keeps to the essentials, on this device', async () => {
+    const size = page.viewportSize(), wide = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), toggle = async on => { await page.goto('/settings'); await page.getByRole('switch', { name: 'الوضع المريح' }).click(); await page.locator(`[role=switch][aria-checked=${on}]`).waitFor(); };
+    await toggle(true); for (const [w, h, n] of [[1280, 900, 'desktop'], [375, 740, 'phone']]) { await page.setViewportSize({ width: w, height: h }); for (const u of ['/overview', '/assets', '/analytics', '/tools', '/settings', '/transactions', '/assets/new/gold', '/assistant', '/calendar']) { await page.goto(u); await shot(page, `comfort${u.replaceAll('/', '-')}-${n}`); assert.ok(await wide(), `${u} scrolls sideways in comfort mode on ${n}`); } }
+    await page.goto('/overview'); assert.equal(await page.locator('.worthchart, .worth .changes').count(), 0); assert.equal(await page.locator('[data-card=week]').count(), 0); await page.setViewportSize({ width: 1280, height: 900 }); assert.equal(await page.locator('.side .navgroup a').count(), 5);
+    await page.goto('/analytics'); const plot = page.locator('.plot').first(), box = await plot.boundingBox(); await plot.scrollIntoViewIfNeeded(); const at = await plot.boundingBox(); await page.mouse.move(at.x + at.width - 12, at.y + 60); await plot.locator('.tip').waitFor(); const line = await plot.locator('svg > path').last().boundingBox(); assert.ok(Math.abs(line.x - (at.x + at.width - 12)) < 30, 'the line is under the pointer'); assert.ok(box);
+    await toggle(false); await page.setViewportSize(size);
+  });
   await step('the real return shows its source and its date', async () => {
     await everywhere([['inflation-empty', '/inflation']]); for (const [y, v] of [[2019, 288.6], [2020, 303.1], [2021, 318.9], [2022, 363.3], [2023, 486.3], [2024, 623.8], [2025, 711.6]]) await owner.query("insert into app.inflation (source, month, value) values ('World Bank', make_date($1, 7, 1), $2)", [y, v]);
-    await page.goto('/tools'); await page.getByRole('link', { name: /العائد الحقيقي/ }).click(); await page.waitForURL('**/inflation'); await has(page, 'متوسط سنة 2025', 'البنك الدولي', 'المكسب الحقيقي', 'لو دهب', 'النقد بالجنيه'); await everywhere([['inflation', '/inflation']]);
+    await tool('/inflation'); await page.waitForURL('**/inflation'); await has(page, 'متوسط سنة 2025', 'البنك الدولي', 'المكسب الحقيقي', 'لو دهب', 'النقد بالجنيه'); await everywhere([['inflation', '/inflation']]);
   });
   await step('installments, rent and own dates meet in the calendar, and are recorded from there', async () => {
     await owner.query("update app.transactions set occurred_on = occurred_on - 40 where type = 'borrow'");

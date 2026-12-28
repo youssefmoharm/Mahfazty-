@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { demoMarket, demoPortfolio, weekAgo } from '@/lib/demo';
 import { readDraft } from '@/lib/feedback';
 import { formatter, type View } from '@/lib/format';
-import { START, columns, readHome, writeHome } from '@/lib/home';
+import { START, columns, readHome, rowsToFill, writeHome } from '@/lib/home';
 import { shiftDay } from '@/lib/i18n';
 import { calculate, changeSince, snapshot } from '@/lib/ledger';
 import type { Snapshot } from '@/lib/types';
@@ -25,6 +25,8 @@ describe('the home page', () => {
     const wide = columns(START.map(s => ({ ...s, on: ['week', 'profit', 'recent'].includes(s.key) }))); expect(wide.map(c => c.length)).toEqual([2, 1]); expect(columns(START.map(s => ({ ...s, on: false }))).flat()).toEqual([]);
   });
 });
+
+test('recent transactions fill the wide column, within limits', () => { expect(rowsToFill([['week', 'recent'], []], 0)).toBe(4); expect(rowsToFill([['week', 'recent'], ['next', 'alerts', 'split']], 3)).toBeGreaterThan(4); expect(rowsToFill([['recent'], ['next', 'alerts', 'split', 'prices', 'goals', 'soon']], 8)).toBe(8); });
 
 describe('the weekly summary', () => {
   const p = book({ type: 'open', assetId: 'gold', quantity: '100', cost: '400000', date: '2026-01-01', price: '5000' }, { type: 'open', assetId: 'bank', quantity: '100000', date: '2026-01-01', price: '1' }, { type: 'deposit', assetId: 'bank', amount: '7000', date: '2026-12-25' });

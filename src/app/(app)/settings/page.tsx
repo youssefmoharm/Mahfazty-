@@ -7,13 +7,14 @@ import { Icon, type IconName } from '@/components/icons';
 import { cairoDay, dateText, momentText, tr, type Pair } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
+import { locale } from '@/server/locale';
 import { isOwner } from '@/server/feedback';
 
 export const metadata: Metadata = { title: 'الإعدادات' };
 const THEMES: [string, Pair][] = [['dark', ['داكن', 'Dark']], ['light', ['فاتح', 'Light']], ['system', ['زي الجهاز', 'Same as device']]];
 
 export default async function Settings() {
-  const { person: { id, email, profile: p }, portfolio, snapshots } = await openBook(), t = tr(p.lang);
+  const { person: { id, email, profile: p }, portfolio, snapshots } = await openBook(), { comfort } = await locale(), t = tr(p.lang);
   const { taken, restored } = (await asPerson(id, q => q<{ taken: Date | null; restored: Date | null }>('select max(taken_at) as taken, max(restored_at) as restored from app.backups'))).rows[0]!;
   const late = taken !== null && Date.now() - taken.getTime() > 15 * 36e5;
   const go = (href: string, icon: IconName, name: Pair, text: Pair) => <Link className="line" href={href}><span className="tile"><Icon n={icon} size={20} /></span><span><b>{t(name)}</b><span className="s">{t(text)}</span></span><Icon n="chevron" size={18} /></Link>;
@@ -21,6 +22,7 @@ export default async function Settings() {
     <div className="stack"><section className="card"><h2>{t(['العرض', 'Display'])}</h2><SettingsForm lang={p.lang} name={p.name} base={p.base} hide={p.hide} />
       <form action={setLook} className="gap"><fieldset><legend>{t(['المظهر', 'Theme'])}</legend><div className="pick">{THEMES.map(([k, n]) => <button key={k} name="theme" value={k} aria-pressed={p.theme === k}>{t(n)}</button>)}</div></fieldset></form>
       <form action={setLook} className="gap"><fieldset><legend>{t(['اللغة', 'Language'])}</legend><div className="pick">{([['ar', 'العربية'], ['en', 'English']] as const).map(([k, n]) => <button key={k} name="lang" value={k} lang={k} aria-pressed={p.lang === k}>{n}</button>)}</div></fieldset></form></section>
+    <section className="card"><h2>{t(['الراحة', 'Comfort'])}</h2><form action={setLook}><div className="set"><div><b id="comfort" className="lab">{t(['الوضع المريح', 'Comfort mode'])}</b><p className="s">{t(['خط أكبر، وحاجات أقل في كل صفحة. مناسب للوالدين، وبيتحفظ على الجهاز ده بس.', 'Larger text and fewer things on each page. Good for parents, and kept on this device only.'])}</p></div><button className="switch" role="switch" aria-checked={comfort} aria-labelledby="comfort" name="comfort" value={comfort ? 'off' : 'on'}><i /></button></div></form></section>
     {isOwner(email) ? <section className="card list"><h2>{t(['إدارة التطبيق', 'Running the app'])}</h2>{go('/feedback', 'feedback', ['بلاغات المستخدمين', 'Reports from users'], ['المشاكل والاقتراحات اللي وصلت', 'Problems and ideas people sent'])}{go('/insights', 'analytics', ['استخدام التطبيق', 'App usage'], ['أنهي صفحات بتتفتح أكتر', 'Which pages are opened most'])}</section> : null}</div>
     <div className="stack"><section className="card list"><h2>{t(['الحساب', 'Account'])}</h2><p className="s"><span className="n">{email}</span></p>
       {go('/settings/security', 'key', ['أمان الحساب', 'Account security'], ['الدخول بخطوتين، والأجهزة اللي داخلة بحسابك', 'Two-step login, and your signed-in devices'])}

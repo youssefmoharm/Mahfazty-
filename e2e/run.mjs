@@ -63,7 +63,9 @@ async function person(options = {}) {
   page.on('console', m => { if (m.type() === 'error' && !/404|401/.test(m.text())) problems.push(`${page.url()}: ${m.text()}`); });
   return { context, page };
 }
-const main = p => p.locator('main').innerText(), shot = async (p, n) => { if (shots) await p.screenshot({ path: `${shots}/${n}.png`, fullPage: true }); };
+/** Cards settle into place before anything is photographed or measured. */
+const still = p => p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+const main = p => p.locator('main').innerText(), shot = async (p, n) => { if (shots) await still(p); if (shots) await p.screenshot({ path: `${shots}/${n}.png`, fullPage: true }); };
 const has = async (p, ...words) => { const s = await main(p); for (const w of words) assert.ok(s.includes(w), `“${w}” is missing from ${p.url()}:\n${s}`); };
 async function join(page, email, base = 'EGP') {
   await page.goto('/sign-up'); await page.fill('#email', email); await page.fill('#password', 'a long pass phrase'); await page.click('.fields button');
@@ -100,7 +102,7 @@ try {
   await step('forms render for every kind of asset', async () => {
     for (const k of ['gold', 'cash', 'real_estate', 'stocks', 'funds', 'silver', 'other']) { await page.goto(`/assets/new/${k}`); await page.locator('form button.p').waitFor(); await shot(page, `new-${k}`); }
   });
-  await journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies, asked, newPhone: () => person({ viewport: { width: 390, height: 844 } }) });
+  await journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies, asked, newPhone: more => person({ viewport: { width: 390, height: 844 }, ...more }) });
   }
   if (process.env.ONLY !== 'growing') await newer({ person, join, has, shot, day, owner, step, site, auth, main });
   if (process.env.ONLY !== 'newer') await growing({ person, join, has, shot, day, owner, step, site, main, told });

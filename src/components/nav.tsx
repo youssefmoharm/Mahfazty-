@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { tr, type Lang, type Pair } from '@/lib/i18n';
 import { ASK, HOME, SECTIONS, SETTINGS, TOOLS, sectionOf } from '@/lib/places';
 import { FindButton } from './find';
@@ -14,22 +14,28 @@ const MAIN: { key: string; place: { href: string; icon: IconName; name: Pair } }
 const placeOf = (path: string) => path.startsWith('/overview') ? 'home' : path.startsWith('/assistant') ? 'ask' : sectionOf(path)?.key ?? (path === '/tools' ? 'more' : null);
 
 const Item = ({ href, icon, name, on }: { href: string; icon: IconName; name: string; on: boolean }) => <Link href={href} aria-current={on ? 'page' : undefined}><Icon n={icon} /><span>{name}</span></Link>;
-/** The side menu on a computer: six places and the settings. What is inside each one shows as tabs on its pages. */
-export function SideNav({ lang }: { lang: Lang }) {
+/** The side menu on a computer: six places and the settings. What is inside each one shows as tabs on its pages.
+ *  The comfort mode keeps the four most needed, and the rest are one step away in “All tools”. */
+export function SideNav({ lang, comfort }: { lang: Lang; comfort: boolean }) {
   const path = usePathname(), t = tr(lang), at = placeOf(path);
-  return <><AddMenu lang={lang} /><FindButton lang={lang} box /><div className="navgroup">{MAIN.map(({ key, place }) => <Item key={key} href={place.href} icon={place.icon} name={t(place.name)} on={at === key} />)}</div><div className="navgroup last"><Item {...SETTINGS} name={t(SETTINGS.name)} on={path.startsWith('/settings')} /></div></>;
+  return <><AddMenu lang={lang} /><FindButton lang={lang} box /><div className="navgroup">{MAIN.filter(m => !comfort || !['follow', 'plan'].includes(m.key)).map(({ key, place }) => <Item key={key} href={place.href} icon={place.icon} name={t(place.name)} on={at === key || (comfort && key === 'more' && (at === 'follow' || at === 'plan'))} />)}</div><div className="navgroup last"><Item {...SETTINGS} name={t(SETTINGS.name)} on={path.startsWith('/settings')} /></div></>;
 }
 /** The bar on a phone: home, money, the add button, the assistant and everything else. */
 export function TabBar({ lang }: { lang: Lang }) {
   const t = tr(lang), at = placeOf(usePathname()), item = (key: string, name?: Pair, on = at === key) => { const { place } = MAIN.find(m => m.key === key)!; return <Item href={place.href} icon={place.icon} name={t(name ?? place.name)} on={on} />; };
   return <>{item('home')}{item('money')}<AddMenu lang={lang} round />{item('ask')}{item('more', ['المزيد', 'More'], at === 'more' || at === 'follow' || at === 'plan')}</>;
 }
-/** The pages of one section side by side, on each of its main pages. A page further in has its own way back instead. */
+const FEW = 3;
+/** The pages of one section side by side, on each of its main pages. A page further in has its own way back instead.
+ *  A narrow screen shows three of them, the open one always among them, and keeps the rest under “More”. */
 export function SectionTabs({ lang }: { lang: Lang }) {
-  const path = usePathname(), t = tr(lang), s = sectionOf(path), here = useRef<HTMLAnchorElement>(null), show = s?.tabs && s.places.some(p => p.href === path);
-  // On a narrow phone the tabs scroll sideways, so the open one is brought into view.
-  useEffect(() => { const a = here.current, box = a?.parentElement; if (a && box) box.scrollLeft += a.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - a.clientWidth) / 2; }, [path]);
-  return show ? <nav className="sectabs" aria-label={t(s.name)}>{s.places.map(p => <Link key={p.href} ref={p.href === path ? here : undefined} href={p.href} aria-current={p.href === path ? 'page' : undefined}>{t(p.tab ?? p.name)}</Link>)}</nav> : null;
+  const path = usePathname(), t = tr(lang), s = sectionOf(path), box = useRef<HTMLDialogElement>(null), close = () => box.current!.close();
+  if (!s?.tabs || !s.places.some(p => p.href === path)) return null;
+  const at = s.places.findIndex(p => p.href === path), few = s.places.filter((_, i) => (at < FEW ? i < FEW : i < FEW - 1 || i === at)), rest = s.places.filter(p => !few.includes(p));
+  return <><nav className="sectabs" aria-label={t(s.name)}>{s.places.map(p => <Link key={p.href} className={few.includes(p) ? undefined : 'late'} href={p.href} aria-current={p.href === path ? 'page' : undefined}>{t(p.tab ?? p.name)}</Link>)}
+    <button type="button" aria-haspopup="dialog" onClick={() => box.current!.showModal()}>{t(['المزيد', 'More'])}<Icon n="down" size={16} /></button></nav>
+    <dialog ref={box} className="ask sheet" aria-label={t(s.name)} onClick={e => { if (e.target === e.currentTarget) close(); }}><div className="sheetbody"><div className="ghead"><h2>{t(s.name)}</h2><button type="button" className="iconbtn" aria-label={t(['اقفل', 'Close'])} onClick={close}><Icon n="close" /></button></div>
+      {rest.map(p => <Link key={p.href} className="line" href={p.href} onClick={close}><span className="tile"><Icon n={p.icon} /></span><span><b>{t(p.name)}</b><span className="s">{t(p.text)}</span></span><Icon n="chevron" size={18} /></Link>)}</div></dialog></>;
 }
 export function TopLinks({ lang, alerts }: { lang: Lang; alerts: number }) {
   const path = usePathname(), t = tr(lang), here = (h: string) => (path.startsWith(h) ? 'page' : undefined);

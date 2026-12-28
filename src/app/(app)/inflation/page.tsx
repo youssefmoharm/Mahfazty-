@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'العائد الحقيقي' };
 
 export default async function Inflation() {
   const book = await openBook(), { person, portfolio, totals, market, view, today, f } = book, { t } = f, c = cpiOf(await asPerson(person.id, loadInflation)), title = t(['العائد الحقيقي بعد التضخم', 'Real return after inflation']);
-  if (!c) return <><h1 className="mb">{title}</h1><Empty title={t(['بيانات التضخم لسه ما وصلتش', 'Inflation figures have not arrived yet'])} text={t(['بنجيبها من مصدر رسمي مرة كل يوم. جرّب تاني بكرة.', 'They come from an official source once a day. Try again tomorrow.'])} /></>;
+  if (!c) return <><h1 className="mb">{title}</h1><Empty art="lantern" title={t(['بيانات التضخم لسه ما وصلتش', 'Inflation figures have not arrived yet'])} text={t(['بنجيبها من مصدر رسمي مرة كل يوم. جرّب تاني بكرة.', 'They come from an official source once a day. Try again tomorrow.'])} /></>;
   const r = realReturns(portfolio, totals, c, (await openHistory()).days, market, today), until = c.monthly ? monthText(c.last.slice(0, 7), view.lang) : t([`متوسط سنة ${c.last.slice(0, 4)}`, `the ${c.last.slice(0, 4)} average`]), row = (k: Pair, v: React.ReactNode) => <><dt>{t(k)}</dt><dd>{v}</dd></>;
   const source = c.source === 'IMF' ? ['صندوق النقد الدولي، من بيانات الجهاز المركزي للتعبئة العامة والإحصاء', 'International Monetary Fund, from CAPMAS data', 'https://data.imf.org/en/datasets/IMF.STA:CPI'] as const : ['البنك الدولي، متوسط سنوي', 'World Bank, yearly average', 'https://data.worldbank.org/indicator/FP.CPI.TOTL?locations=EG'] as const;
   const { total } = r;

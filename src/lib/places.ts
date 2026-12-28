@@ -8,7 +8,7 @@ export interface Section { key: 'money' | 'follow' | 'plan' | 'more'; name: Pair
 export const HOME: Place = { href: '/overview', icon: 'home', name: ['الرئيسية', 'Home'], text: ['صافي ثروتك، والرسم، والخطوة الجاية', 'Your net worth, its chart and the next step'], words: 'نظرة عامة ثروة overview net worth' };
 export const ASK: Place = { href: '/assistant', icon: 'chat', name: ['المساعد', 'Assistant'], text: ['اسأل عن فلوسك بكلامك', 'Ask about your money in your own words'], words: 'شات اسأل ذكاء chat ask ai' };
 export const TOOLS: Place = { href: '/tools', icon: 'tools', name: ['كل الأدوات', 'All tools'], text: ['كل صفحات محفظتى في مكان واحد', 'Every page of Mahfazty in one place'], words: 'المزيد more' };
-export const SETTINGS: Place = { href: '/settings', icon: 'settings', name: ['الإعدادات', 'Settings'], text: ['اللغة والمظهر والعملة وبياناتك', 'Language, theme, currency and your records'], words: 'لغة مظهر داكن فاتح عملة اسم كلمة السر خروج حذف نسخة language dark light password sign out export delete' };
+export const SETTINGS: Place = { href: '/settings', icon: 'settings', name: ['الإعدادات', 'Settings'], text: ['اللغة والمظهر والعملة وبياناتك', 'Language, theme, currency and your records'], words: 'خط كبير مريح بابا ماما large text comfort لغة مظهر داكن فاتح عملة اسم كلمة السر خروج حذف نسخة language dark light password sign out export delete' };
 
 export const SECTIONS: Section[] = [
   { key: 'money', name: ['فلوسي', 'My money'], icon: 'assets', tabs: true, places: [
@@ -31,9 +31,9 @@ export const SECTIONS: Section[] = [
   ] },
   { key: 'plan', name: ['تخطيط', 'Plan'], icon: 'target', tabs: true, places: [
     { href: '/goals', icon: 'target', name: ['الأهداف', 'Goals'], text: ['وصلت لفين في عربيتك أو شقتك', 'How close you are to a car or a home'], words: 'هدف تحويش save' },
-    { href: '/plans', icon: 'rings', name: ['فرح ومدارس ورمضان', 'Wedding, school and Eid'], tab: ['المناسبات', 'Occasions'], text: ['التكاليف، وتحوّش كام كل شهر', 'The costs, and what to save each month'], words: 'جواز جهاز مصاريف عيد ramadan' },
-    { href: '/purchase', icon: 'cart', name: ['كاش ولا قسط؟', 'Cash or installments?'], text: ['قارن قبل العربية أو الشقة', 'Compare before a car or an apartment'], words: 'تقسيط مقارنة compare' },
-    { href: '/challenges', icon: 'flame', name: ['تحديات التوفير', 'Savings challenges'], tab: ['التحديات', 'Challenges'], text: ['مبلغ صغير كل أسبوع ورا بعض', 'A small amount every week, in a row'], words: 'تحويش ادخار' },
+    { href: '/plans', icon: 'fanous', name: ['فرح ومدارس ورمضان', 'Wedding, school and Eid'], tab: ['المناسبات', 'Occasions'], text: ['التكاليف، وتحوّش كام كل شهر', 'The costs, and what to save each month'], words: 'جواز جهاز مصاريف عيد ramadan' },
+    { href: '/purchase', icon: 'cart', name: ['كاش ولا قسط؟', 'Cash or installments?'], tab: ['كاش ولا قسط؟', 'Compare'], text: ['قارن قبل العربية أو الشقة', 'Compare before a car or an apartment'], words: 'تقسيط مقارنة compare' },
+    { href: '/challenges', icon: 'jar', name: ['تحديات التوفير', 'Savings challenges'], tab: ['التحديات', 'Challenges'], text: ['مبلغ صغير كل أسبوع ورا بعض', 'A small amount every week, in a row'], words: 'تحويش ادخار' },
     { href: '/zakat', icon: 'gift', name: ['حاسبة الزكاة', 'Zakat calculator'], tab: ['الزكاة', 'Zakat'], text: ['اللي عليك من دهبك وفلوسك', 'What is due on your gold and money'], words: 'نصاب nisab' },
     { href: '/what-if', icon: 'what', name: ['ماذا لو؟', 'What if?'], text: ['ثروتك لو الدهب أو الدولار اتحرك', 'Your wealth if gold or the dollar moves'], words: 'توقع تجربة' },
   ] },

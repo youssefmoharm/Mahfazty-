@@ -10,9 +10,9 @@ import { loadPlanners } from '@/server/records';
 
 export const metadata: Metadata = { title: 'خطط المناسبات' };
 const NEW: [PlanKind, IconName, Pair, Pair][] = [
-  ['wedding', 'rings', ['فرح وجهاز', 'Wedding and gehaz'], ['التكاليف، ومين بيدفع إيه، وفاضل تحوّش كام', 'The costs, who pays what, and what is left to save']],
+  ['wedding', 'gift', ['فرح وجهاز', 'Wedding and gehaz'], ['التكاليف، ومين بيدفع إيه، وفاضل تحوّش كام', 'The costs, who pays what, and what is left to save']],
   ['school', 'school', ['مصاريف مدارس', 'School fees'], ['الترمات الجاية، وتحط كام على جنب كل شهر', 'The coming terms, and what to put aside each month']],
-  ['season', 'moon', ['رمضان والعيد', 'Ramadan and Eid'], ['خطط للموسم وقارنه بالسنة اللي فاتت', 'Plan the season and compare it with last year']],
+  ['season', 'fanous', ['رمضان والعيد', 'Ramadan and Eid'], ['خطط للموسم وقارنه بالسنة اللي فاتت', 'Plan the season and compare it with last year']],
 ];
 export default async function Plans() {
   const { person, today, view, f } = await openBook(), { t } = f, plans = await asPerson(person.id, q => loadPlanners(q, person.id));
