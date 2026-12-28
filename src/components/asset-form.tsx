@@ -82,14 +82,14 @@ export function AssetForm({ category, portfolio, market, view, today, start: kno
         <div className="s">{t(whole ? ['قيمة نصيبك', 'Value of your share'] : ['القيمة دلوقتي', 'Value now'])}</div>
         <div className="big" style={{ fontSize: 28 }}><Num>{f.whole(held.value!)}</Num> <small>{f.unit}</small></div>
         {pound ? null : <p className="s"><Num>{f.quantity(held.asset, held.position.quantity)} × {f.price(p.tx.price!)}</Num> {t(priceName(held.asset))}{held.source === 'market' ? t(['، تقدير بسعر عالمي وممكن يختلف عن سعر المحل', ', estimated from world prices; shops may differ']) : ''}</p>}
-        <dl style={{ marginTop: 8 }}><Line t={t} k={['صافي ثروتك دلوقتي', 'Net worth now']}><Num>{f.whole(now.netWorth)}</Num></Line><Line t={t} k={['بعد الحفظ', 'After saving']}><Num>{f.whole(p.after.netWorth)}</Num></Line>
+        <dl className="mt-s"><Line t={t} k={['صافي ثروتك دلوقتي', 'Net worth now']}><Num>{f.whole(now.netWorth)}</Num></Line><Line t={t} k={['بعد الحفظ', 'After saving']}><Num>{f.whole(p.after.netWorth)}</Num></Line>
           {held.gain ? <Line t={t} k={['المكسب أو الخسارة', 'Gain or loss']}><Gain g={held.gain} of={held.position.cost} f={f} /></Line> : null}
           {metal ? <PurchaseLines x={p.tx} f={f} /> : null}</dl>
       </> : <p className="s">{t(['اكتب البيانات، وهتشوف تأثيرها هنا قبل ما تحفظ.', 'Fill this in to see the effect here before you save.'])}</p>}</div>
       {metal ? <div className="note" style={{ marginBottom: 20 }}><span>{t(['القيمة دلوقتي من غير المصنعية، لأنها غالبًا مش بترجع عند البيع.', 'Today’s value leaves out the making charge, because you usually don’t get it back when you sell.'])}</span></div> : null}
 </>;
   const save = <>{errors.form ? <p className="err" role="alert" tabIndex={-1}>{errors.form}</p> : null}
-      <div className="act">{stepped ? <button type="button" className="btn" disabled={pending} onClick={() => s.go(s.step - 1)}>{t(['رجوع', 'Back'])}</button> : null}<button className="btn p" disabled={pending}>{t(pending ? ['بيتحفظ…', 'Saving…'] : ['أضف الأصل', 'Add asset'])}</button><Link className="btn" href="/assets">{t(['إلغاء', 'Cancel'])}</Link></div></>;
+      <div className="act">{stepped ? <button type="button" className="btn" disabled={pending} aria-busy={pending} onClick={() => s.go(s.step - 1)}>{t(['رجوع', 'Back'])}</button> : null}<button className="btn p" disabled={pending} aria-busy={pending}>{t(pending ? ['بيتحفظ…', 'Saving…'] : ['أضف الأصل', 'Add asset'])}</button><Link className="btn" href="/assets">{t(['إلغاء', 'Cancel'])}</Link></div></>;
 
   if (stepped) return <form noValidate onSubmit={submit} className="card stepform"><Steps lang={view.lang} list={list} s={s} review={<>{review}
       {hasOptional ? <details className="more" open={more || undefined}><summary>{t(['تفاصيل أكتر (اختياري)', 'More details (optional)'])}</summary><div className="fields two" style={{ padding: '8px 0 14px' }}>{metal ? bought('more') : null}{optional}</div></details> : null}{save}</>} />
@@ -101,7 +101,7 @@ export function AssetForm({ category, portfolio, market, view, today, start: kno
         {box.quantity}{box.price}{category === 'stocks' || category === 'funds' ? box.currency : null}{category === 'cash' ? box.name : null}
         {bought()}
       </div>
-      {hasOptional ? <details className="more" style={{ marginTop: 16 }} open={['own', 'price'].some(k => errors[k]) || undefined}><summary>{t(['تفاصيل أكتر (اختياري)', 'More details (optional)'])}</summary><div className="fields two" style={{ padding: '8px 0 4px' }}>{optional}</div></details> : null}
+      {hasOptional ? <details className="more mt-l" open={['own', 'price'].some(k => errors[k]) || undefined}><summary>{t(['تفاصيل أكتر (اختياري)', 'More details (optional)'])}</summary><div className="fields two" style={{ padding: '8px 0 4px' }}>{optional}</div></details> : null}
       {review}{save}
       {known ? null : <FormMode lang={view.lang} flat set={setFlat} />}
     </form>

@@ -13,7 +13,7 @@ function Code({ id, lang, hint, long }: { id: string; lang: Lang; hint?: Pair; l
 }
 export function SecondStepForm({ lang }: { lang: Lang }) {
   const [s, act, pending] = useActionState(secondStep, {});
-  return <form action={act} className="fields"><Code id="code" lang={lang} hint={ANY} long /><Fault s={s} /><button className="btn p full" disabled={pending}>{tr(lang)(['ادخل', 'Continue'])}</button></form>;
+  return <form action={act} className="fields"><Code id="code" lang={lang} hint={ANY} long /><Fault s={s} /><button className="btn p full" disabled={pending} aria-busy={pending}>{tr(lang)(['ادخل', 'Continue'])}</button></form>;
 }
 
 /** Shown once. Only their hashes are kept, so nobody can show them again. */
@@ -38,14 +38,14 @@ function useCodes(action: (s: CodeState, f: FormData) => Promise<CodeState>) {
 }
 export function SetupForm({ lang }: { lang: Lang }) {
   const t = tr(lang), [s, act, pending] = useCodes(confirmSetup);
-  return <form action={act} className="fields"><Code id="code" lang={lang} hint={['اكتب الـ6 أرقام اللي ظهروا في التطبيق.', 'Enter the 6 digits the app shows.']} /><Fault s={s} /><div className="act"><button className="btn p" disabled={pending}>{t(['شغّل الدخول بخطوتين', 'Turn on two-step login'])}</button></div></form>;
+  return <form action={act} className="fields"><Code id="code" lang={lang} hint={['اكتب الـ6 أرقام اللي ظهروا في التطبيق.', 'Enter the 6 digits the app shows.']} /><Fault s={s} /><div className="act"><button className="btn p" disabled={pending} aria-busy={pending}>{t(['شغّل الدخول بخطوتين', 'Turn on two-step login'])}</button></div></form>;
 }
 export function ManageTwoStep({ lang }: { lang: Lang }) {
   const t = tr(lang), [n, renew, renewing] = useCodes(renewCodes), [o, off, stopping] = useActionState(stopTwoStep, {});
-  return <><details className="more"><summary>{t(['أكواد طوارئ جديدة', 'New recovery codes'])}</summary><form action={renew} className="fields" style={{ padding: '4px 0 14px' }}><p className="s">{t(['الأكواد القديمة هتبطّل تشتغل.', 'Your old ones stop working.'])}</p><Code id="new-codes" lang={lang} /><Fault s={n} /><div className="act"><button className="btn" disabled={renewing}>{t(['اعمل أكواد جديدة', 'Make new codes'])}</button></div></form></details>
+  return <><details className="more"><summary>{t(['أكواد طوارئ جديدة', 'New recovery codes'])}</summary><form action={renew} className="fields" style={{ padding: '4px 0 14px' }}><p className="s">{t(['الأكواد القديمة هتبطّل تشتغل.', 'Your old ones stop working.'])}</p><Code id="new-codes" lang={lang} /><Fault s={n} /><div className="act"><button className="btn" disabled={renewing} aria-busy={renewing}>{t(['اعمل أكواد جديدة', 'Make new codes'])}</button></div></form></details>
     <details className="more"><summary>{t(['وقّف الدخول بخطوتين', 'Turn off two-step login'])}</summary><form action={off} className="fields" style={{ padding: '4px 0 14px' }}><p className="s">{t(['بعدها كلمة السر لوحدها هتكفي للدخول.', 'After this, the password alone is enough to sign in.'])}</p><Code id="off-code" lang={lang} hint={ANY} long /><Fault s={o} /><div className="act"><button className="btn d" disabled={stopping}>{t(['وقّفه', 'Turn it off'])}</button></div></form></details></>;
 }
 export function SignOutDevice({ lang, which, name }: { lang: Lang; which: string; name: string }) {
   const t = tr(lang), [s, act, pending] = useActionState(signOutDevices, {});
-  return <form action={act} className="inline"><input type="hidden" name="which" value={which} />{which === 'others' ? <button className="btn d" disabled={pending}>{t(['سجّل خروج كل الأجهزة التانية', 'Sign out all other devices'])}</button> : <button className="btn" disabled={pending} aria-label={t([`سجّل خروجه: ${name}`, `Sign out: ${name}`])}>{t(['سجّل خروجه', 'Sign out'])}</button>}<Fault s={s} /></form>;
+  return <form action={act} className="inline"><input type="hidden" name="which" value={which} />{which === 'others' ? <button className="btn d" disabled={pending} aria-busy={pending}>{t(['سجّل خروج كل الأجهزة التانية', 'Sign out all other devices'])}</button> : <button className="btn" disabled={pending} aria-busy={pending} aria-label={t([`سجّل خروجه: ${name}`, `Sign out: ${name}`])}>{t(['سجّل خروجه', 'Sign out'])}</button>}<Fault s={s} /></form>;
 }

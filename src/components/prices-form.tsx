@@ -23,5 +23,5 @@ export function PricesForm({ rows, lang }: { rows: PriceRow[]; lang: Lang }) {
       <span className="s" id={`h-${r.id}`}>{r.unit}{t(['، آخر سعر ', ', last price '])}<bdi className="n">{r.last}</bdi>{t(['، ', ', '])}<span className={r.old ? 'aged' : undefined}>{r.age}</span></span>{errors[r.id] ? <span className="err" id={`e-${r.id}`}>{errors[r.id]}</span> : null}</div>)}
     <p className="s">{t(['سيب اللي ماتغيرش فاضي. الأرقام العربي والإنجليزي بتنفع.', 'Leave the ones that did not change empty. Arabic and Latin digits both work.'])}</p>
     {errors.form ? <p className="err" role="alert">{errors.form}</p> : null}{done ? <p className="good" role="status">{done}</p> : null}
-    <div className="act"><button className="btn p" disabled={pending}>{pending ? t(['بيحفظ…', 'Saving…']) : t(['احفظ الأسعار', 'Save prices'])}</button></div></form>;
+    <div className="act"><button className="btn p" disabled={pending} aria-busy={pending}>{pending ? t(['بيحفظ…', 'Saving…']) : t(['احفظ الأسعار', 'Save prices'])}</button></div></form>;
 }

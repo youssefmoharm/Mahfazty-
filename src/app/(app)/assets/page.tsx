@@ -42,7 +42,7 @@ export default async function Assets({ searchParams }: { searchParams: Promise<R
       {debts.map(({ l, d }) => { const rate = rateOf(l.currency, market); return <div className="item" key={l.id}><b>{circles.has(l.id) ? l.name : <Link href={`/debts/${l.id}`}>{l.name}</Link>}</b><b className="n">{rate ? f.whole(d.balance.times(rate).neg()) : '—'}</b><span className="s">{d.lastPaid ? t(['آخر سداد ', 'Last repaid ']) + dateText(d.lastPaid, view.lang) : t(['لسه مفيش سداد', 'No repayments yet'])}{l.currency !== 'EGP' ? <> · <Num>{f.own(d.balance)}</Num> {t(CURRENCY[l.currency])}</> : null}</span></div>; })}
       {debts.length ? null : <p className="s">{t(['مفيش التزامات.', 'No liabilities.'])}</p>}
       <div className="note"><span>{t(['صافي ثروتك', 'Net worth'])}: <Num>{f.whole(totals.totalAssets)} − {f.whole(totals.totalLiabilities)} = <b>{f.whole(totals.netWorth)}</b></Num> {f.unit}</span></div>
-      <div className="act" style={{ marginTop: 14 }}><Link className="btn" href="/transactions/new?type=borrow">{t(['أضف التزام', 'Add a liability'])}</Link>{debts.some(x => x.d.balance.gt(0)) ? <><Link className="btn" href="/transactions/new?type=repay">{t(['سجّل سداد', 'Record a repayment'])}</Link><Link className="btn" href="/debts">{t(['الأقساط والمواعيد', 'Installments and dates'])}</Link></> : null}</div></section>
+      <div className="act mt"><Link className="btn" href="/transactions/new?type=borrow">{t(['أضف التزام', 'Add a liability'])}</Link>{debts.some(x => x.d.balance.gt(0)) ? <><Link className="btn" href="/transactions/new?type=repay">{t(['سجّل سداد', 'Record a repayment'])}</Link><Link className="btn" href="/debts">{t(['الأقساط والمواعيد', 'Installments and dates'])}</Link></> : null}</div></section>
     <Sources book={book} />
   </>;
 }

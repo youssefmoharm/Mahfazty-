@@ -99,5 +99,7 @@ export function TxRow({ x, p, f, totals }: { x: Tx; p: Portfolio; f: Fmt; totals
 }
 export const newest = (list: Tx[]) => [...list].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.seq - a.seq));
 
-export const Empty = ({ title, text, art = 'jar', children }: { title: string; text: string; art?: Scene; children?: ReactNode }) => <section className="card empty"><Art n={art} /><h2>{title}</h2><p className="s">{text}</p>{children ? <p style={{ marginTop: 14 }}>{children}</p> : null}</section>;
+export const Empty = ({ title, text, art = 'jar', page, children }: { title: string; text: string; art?: Scene; /** The whole page says this, so it is the page’s heading. */ page?: boolean; children?: ReactNode }) => <section className="card empty"><Art n={art} />{page ? <h1>{title}</h1> : <h2>{title}</h2>}<p className="s">{text}</p>{children ? <p className="mt">{children}</p> : null}</section>;
+/** Holds the place of a card whose figures are still being worked out. */
+export const Wait = ({ lang }: { lang: 'ar' | 'en' }) => <div className="wait"><span className="sr">{lang === 'ar' ? 'لحظة…' : 'One moment…'}</span><i /><i /><i /></div>;
 export const categoryName = (h: Valued, f: Fmt) => h.asset.kind || f.t(CATEGORY[h.asset.category]);

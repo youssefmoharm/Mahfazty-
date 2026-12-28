@@ -90,7 +90,7 @@ export default async function newer({ person, join, has, shot, day, owner, step,
   await step('every page passes the automatic accessibility rules, in both themes', async () => {
     const axe = createRequire(import.meta.url).resolve('axe-core'), bad = [];
     // Cards settle into place first, so colours are read as people see them.
-    const still = p => p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+    const still = p => p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
     const look = async (p, u, name) => { await p.goto(u); await still(p); await p.addScriptTag({ path: axe }); const r = await p.evaluate(() => window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] })); for (const v of r.violations) bad.push(`${u} ${name}: ${v.id}: ${v.nodes.slice(0, 3).map(n => `${n.target.join(' ')} (${n.any[0]?.message ?? ''})`).join(' | ')}`); };
     await page.goto('/assets'); const asset = await page.locator('a.item').first().getAttribute('href');
     const pages = ['/overview', '/overview/edit', '/week', '/prices', '/settings/security', '/settings', '/assets', asset, '/transactions', '/transactions/new', '/assets/new/gold', '/markets', '/markets/gold', '/analytics', '/alerts', '/tools', '/zakat', '/goals', '/inflation', '/report', '/sharing', '/calendar', '/debts', '/property', '/what-if', '/import', '/quick', '/legacy', '/price-alerts', '/assistant'];
