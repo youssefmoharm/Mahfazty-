@@ -13,14 +13,14 @@ export const metadata: Metadata = { title: 'الزكاة' };
 
 export default async function ZakatPage() {
   const book = await openBook(), { person, portfolio, totals, market, f, view, today } = book, { t } = f, r = await asPerson(person.id, q => loadZakat(q, person.id));
-  const top = <><Link className="back" href="/tools">{t(['كل الأدوات', 'All tools'])}</Link></>, title = t(['حاسبة الزكاة', 'Zakat calculator']);
-  if (!totals.holdings.some(h => h.position.quantity.gt(0))) return <>{top}<h1 className="mb">{title}</h1><Empty title={t(['لسه مفيش أصول', 'No assets yet'])} text={t(['سجّل أصولك الأول، وهنحسب الزكاة منها.', 'Record your assets first, and zakat is worked out from them.'])}><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></Empty></>;
+  const title = t(['حاسبة الزكاة', 'Zakat calculator']);
+  if (!totals.holdings.some(h => h.position.quantity.gt(0))) return <><h1 className="mb">{title}</h1><Empty title={t(['لسه مفيش أصول', 'No assets yet'])} text={t(['سجّل أصولك الأول، وهنحسب الزكاة منها.', 'Record your assets first, and zakat is worked out from them.'])}><Link className="btn p" href="/assets/new">{t(['أضف أصل', 'Add an asset'])}</Link></Empty></>;
   const z = zakat(portfolio, totals, market, r, today), row = (k: Pair, v: React.ReactNode) => <><dt>{t(k)}</dt><dd>{v}</dd></>, day = (d: string) => dateText(d, view.lang), rate = `${rateOfYear(r)}%`;
   const select = (name: string, label: Pair, value: string, options: [string, Pair][], hint?: Pair) => <div className="f"><label htmlFor={name}>{t(label)}</label><select id={name} name={name} defaultValue={value}>{options.map(([v, n]) => <option key={v} value={v}>{t(n)}</option>)}</select>{hint ? <span className="s">{t(hint)}</span> : null}</div>;
   const cash = totals.holdings.find(h => h.asset.category === 'cash' && h.asset.currency === 'EGP' && h.position.quantity.gt(0));
   const said = !z.nisab ? t(['مفيش سعر دهب أو فضة دلوقتي، فمش هنقدر نحسب النصاب.', 'There is no gold or silver price right now, so the threshold can’t be worked out.']) : !z.reached ? t(['أموالك اللي عليها زكاة أقل من النصاب، فمفيش زكاة واجبة دلوقتي.', 'Your zakatable wealth is below the threshold, so nothing is due now.'])
     : z.due.isZero() ? t([`وصلت النصاب، بس لسه مافاتش سنة.${z.next ? ` أول ميعاد ${day(z.next)}.` : ''}`, `You are above the threshold, but a year has not passed yet.${z.next ? ` The first date is ${day(z.next)}.` : ''}`]) : t(['ده المبلغ اللي حلّ ميعاده لحد النهارده.', 'This is what has fallen due up to today.']);
-  return <>{top}
+  return <>
     <div className="hero"><div><h1>{title}</h1><div className="big">{z.nisab ? <><Num>{f.whole(z.due)}</Num> <small>{f.unit}</small></> : "—"}</div><p>{said}</p></div>{z.due.gt(0) && cash ? <div className="act"><Link className="btn p" href={`/transactions/new?type=withdraw&asset=${cash.asset.id}&amount=${z.due.toFixed(2)}&for=zakat`}>{t(['سجّل إنك طلّعتها', 'Record that you paid it'])}</Link></div> : null}</div>
     <div className="note mb"><span>{t(['ده حساب تقديري يساعدك، مش فتوى. راجع المبلغ مع دار الإفتاء أو عالم تثق فيه قبل ما تطلّعه.', 'This is an estimate to help you, not a religious ruling. Confirm the amount with a scholar you trust before paying.'])}</span></div>
     {z.missing.length ? <div className="note warn mb"><span>{t(['مش محسوب لأن مالوش سعر: ', 'Left out because there is no price: '])}{z.missing.join(t(['، ', ', ']))}</span></div> : null}

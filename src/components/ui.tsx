@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CATEGORY, CURRENCY, TYPE, dateText, priceName, type Pair } from '@/lib/i18n';
+import { Art, type Scene } from './art';
+import { SwipeAsset, SwipeTx } from './swipe';
 import type { Fmt } from '@/lib/format';
 import { TYPED_DAYS, daysSince, isFresh } from '@/lib/alerts';
 import { D, isPound, type Totals, type Valued } from '@/lib/ledger';
@@ -47,13 +49,15 @@ export const Allocation = ({ totals }: { totals: Totals }) => (
 
 export function AssetRow({ h, f, today }: { h: Valued; f: Fmt; today: string }) {
   const s = statusOf(h, today);
-  return (
+  const row = (
     <Link className="item" href={`/assets/${h.asset.id}`}>
       <b>{h.asset.name}</b><b className="n">{h.value ? f.whole(h.value) : '—'}</b>
       <span className="s">{isPound(h.asset) ? f.t(['رصيد من معاملاتك', 'Balance from your transactions']) : <><Num>{f.quantity(h.asset, h.position.quantity)}</Num> {f.unitName(h.asset)}</>} {s === 'ok' ? null : <Chip k={s} f={f} />}</span>
       <span className="s">{isPound(h.asset) ? f.t(['رصيد نقدي', 'Cash balance']) : h.value === null ? f.t(['مش محسوب في الإجمالي', 'Not in the total']) : <Gain g={h.gain} of={h.position.cost} f={f} />}</span>
     </Link>
   );
+  // Certificates, circles and loans are recorded from their own pages.
+  return isSaved(h.asset) ? row : <SwipeAsset id={h.asset.id} name={h.asset.name} cash={h.asset.category === 'cash'} pound={isPound(h.asset)} lang={f.view.lang}>{row}</SwipeAsset>;
 }
 
 const nameOf = (p: Portfolio, id: string | null) => p.assets.find(a => a.id === id)?.name ?? '';
@@ -86,13 +90,14 @@ export function txWhere(x: Tx, p: Portfolio, f: Fmt): string {
 export function TxRow({ x, p, f, totals }: { x: Tx; p: Portfolio; f: Fmt; totals: Totals }) {
   const g = totals.ledger.saleGains.get(x.id), a = p.assets.find(y => y.id === x.assetId);
   const detail = [dateText(x.date, f.view.lang), x.quantity && x.type !== 'open' && a ? `${f.quantity(a, x.quantity)} ${f.unitName(a)}` : '', txWhere(x, p, f), x.edits && !x.deletedAt ? f.t(['اتعدلت', 'Edited']) : '', x.deletedAt ? f.t(['محذوفة', 'Deleted']) : ''].filter(Boolean).join(f.t(['، ', ', ']));
-  return (
+  const row = (
     <Link className={`item${x.deletedAt ? ' gone' : ''}`} href={`/transactions/${x.id}`}>
       <b>{txTitle(x, p, f)}</b><b className="m">{txAmount(x, p, f)}</b><span className="s">{detail}</span><span className="s">{g ? <Gain g={g} f={f} /> : null}</span>
     </Link>
   );
+  return x.deletedAt ? row : <SwipeTx id={x.id} name={txTitle(x, p, f)} lang={f.view.lang}>{row}</SwipeTx>;
 }
 export const newest = (list: Tx[]) => [...list].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.seq - a.seq));
 
-export const Empty = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => <section className="card empty"><h2>{title}</h2><p className="s">{text}</p>{children ? <p style={{ marginTop: 14 }}>{children}</p> : null}</section>;
+export const Empty = ({ title, text, art = 'jar', children }: { title: string; text: string; art?: Scene; children?: ReactNode }) => <section className="card empty"><Art n={art} /><h2>{title}</h2><p className="s">{text}</p>{children ? <p style={{ marginTop: 14 }}>{children}</p> : null}</section>;
 export const categoryName = (h: Valued, f: Fmt) => h.asset.kind || f.t(CATEGORY[h.asset.category]);

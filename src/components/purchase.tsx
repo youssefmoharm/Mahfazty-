@@ -27,7 +27,8 @@ type Kind = Some<Asset, 'category' | 'fineness' | 'currency' | 'unit'>;
 type Some<T, K extends keyof T> = { [P in K]: T[P] };
 
 /** What was paid, when, and for gold and silver how much of it was the making charge. */
-export function PurchaseFields({ kit, asset, day, f, before }: { kit: FieldKit; asset: Kind; day: Day; f: Fmt; before?: Tx }) {
+export function PurchaseFields({ kit, asset, day, f, before, part }: { kit: FieldKit; asset: Kind; day: Day; f: Fmt; before?: Tx; /** Only some of the questions, for a form that asks them one at a time. */ part?: 'when' | 'paid' | 'more' }) {
+  const asks = (p: typeof part) => !part || part === p;
   const { v, t } = kit, metal = asset.unit === 'gram', gift = v.gift === 'yes', on = v.acquiredOn, lang = f.view.lang, read = (k: string) => readNumber(v[k]) || null;
   const found = priceOn(asset, day.prices) ?? (before?.daySource && !day.loading ? before.dayPrice : null), quantity = read('quantity'), dayPrice = metal ? read('dayPrice') ?? found : null;
   const plain = (x: string) => digits(x, 2, true).replace(/,/g, ''), filled: Values = {};
@@ -46,16 +47,18 @@ export function PurchaseFields({ kit, asset, day, f, before }: { kit: FieldKit; 
     : t(['مالقيناش سعر لليوم ده. اكتبه من الفاتورة لو معاك.', 'No price was found for that day. Enter it from the receipt if you have it.']);
   const rate = asset.category === 'cash' ? found : null;
   return <>
-    <Pick k="gift" kit={kit} label={['جالك إزاي؟', 'How did you get it?']} options={[['no', t(['اشتريته', 'I bought it'])], ['yes', t(['هدية أو ورث', 'Gift or inheritance'])]]} />
-    <Input k="acquiredOn" kit={kit} kind="date" label={gift ? ['جالك يوم إيه؟', 'When did you get it?'] : metal ? ['تاريخ الشراء', 'Purchase date'] : ['تاريخ الشراء (اختياري)', 'Purchase date (optional)']} />
-    <Input k="cost" kit={shown} label={gift ? ['كان يسوى كام وقتها؟', 'What was it worth then?'] : ['دفعت فيه كام؟', 'What did you pay?']}
+    {asks('when') ? <><Pick k="gift" kit={kit} label={['جالك إزاي؟', 'How did you get it?']} options={[['no', t(['اشتريته', 'I bought it'])], ['yes', t(['هدية أو ورث', 'Gift or inheritance'])]]} />
+    <Input k="acquiredOn" kit={kit} kind="date" label={gift ? ['جالك يوم إيه؟', 'When did you get it?'] : metal ? ['تاريخ الشراء', 'Purchase date'] : ['تاريخ الشراء (اختياري)', 'Purchase date (optional)']} /></> : null}
+    {asks('paid') ? <Input k="cost" kit={shown} label={gift ? ['كان يسوى كام وقتها؟', 'What was it worth then?'] : ['دفعت فيه كام؟', 'What did you pay?']}
       hint={<>{gift ? t(['الإجمالي بالجنيه. هنحسب المكسب من القيمة دي.', 'The total, in pounds. Gains are counted from this value.']) : metal ? t(['الإجمالي بالجنيه، بالمصنعية.', 'The total in pounds, making charge included.']) : asset.unit === 'own' ? t(['بالجنيه، وعن نصيبك أنت بس.', 'In pounds, for your share only.']) : t(['الإجمالي بالجنيه.', 'The total, in pounds.'])}
-        {rate ? <> {t([`سعر ال${CURRENCY[asset.currency][0]} يوم الشرا كان حوالي`, `One ${CURRENCY[asset.currency][1]} was about`])} <Num>{f.price(rate)}</Num>{t(['.', ' pounds that day.'])}</> : null}</>} />
-    {metal ? <>
+        {rate ? <> {t([`سعر ال${CURRENCY[asset.currency][0]} يوم الشرا كان حوالي`, `One ${CURRENCY[asset.currency][1]} was about`])} <Num>{f.price(rate)}</Num>{t(['.', ' pounds that day.'])}</> : null}</>} /> : null}
+    {metal && asks('more') ? <>
       <Input k="dayPrice" kit={shown} full={gift} label={['سعر الجرام يومها بالجنيه', 'Price per gram that day, in pounds']} hint={source} />
       {gift ? null : <Input k="making" kit={shown} label={['المصنعية كلها بالجنيه', 'Whole making charge, in pounds']}
         hint={<>{v.making ? t(['المصنعية اللي كتبتها أنت.', 'The charge you entered.']) : making ? t(['محسوبة: اللي دفعته ناقص سعر الدهب يومها. عدّلها لو عارفها.', 'Worked out: what you paid less the metal’s price. Change it if you know it.']) : t(['لو عارفها اكتبها، أو سيبها وهنحسبها.', 'Enter it if you know it, or leave it and we’ll work it out.'])}
           {making && quantity && Number(quantity) > 0 ? <> {t(['للجرام:', 'Per gram:'])} <Num>{f.price(making.div(quantity).toDecimalPlaces(2))}</Num></> : null}</>} />}
+    </> : null}
+    {metal && part !== 'when' ? <>
       {split?.short && !v.making ? <div className="note warn full"><span>{shortText(split, f)}</span></div> : null}
     </> : null}
   </>;

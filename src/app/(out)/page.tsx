@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Chart, type Point } from '@/components/chart';
+import { Icon, type IconName } from '@/components/icons';
 import { Dot } from '@/components/ui';
 import { CATEGORY, type Pair } from '@/lib/i18n';
 import type { Category } from '@/lib/types';
@@ -9,12 +10,13 @@ import { locale } from '@/server/locale';
 // An example portfolio, labelled as one wherever it appears.
 const EXAMPLE: [Category, number][] = [['real_estate', 2400000], ['gold', 1035000], ['stocks', 620000], ['funds', 480000], ['cash', 480000], ['silver', 85000]];
 const LINE = [3420000, 3455000, 3510000, 3490000, 3580000, 3720000, 3765000, 3840000, 3905000, 4010000, 4180000, 4350000];
-const READY: Pair[] = [
-  ['دهب وفضة ونقد وأسهم وصناديق وعقارات وأي أصل تاني', 'Gold, silver, cash, shares, funds, property and anything else'], ['الالتزامات والسداد، وصافي ثروتك بعدها', 'Liabilities and repayments, and your net worth after them'],
-  ['سعر الدهب والعملات من مصادر معروفة، بتاريخها', 'Gold and currency prices from named sources, with their dates'], ['سجل يومي لثروتك من يوم ما تبدأ', 'A daily record of your wealth from the day you start'], ['ملخص كل أسبوع بيقولك إيه اللي اتغير وليه', 'A weekly summary of what changed, and why'], ['«اتحسب إزاي؟» على أرقامك: الحسبة والسعر ومصدره وتاريخه', '“How was this calculated?” on your figures: the sum, the price, its source and its date'],
-  ['دخول بخطوتين، وقايمة بالأجهزة اللي داخلة بحسابك', 'Two-step login, and a list of your signed-in devices'], ['نسخة من بياناتك أو مسحها في أي وقت', 'A copy of your records, or their deletion, at any time'],
-  ['مساعد بالذكاء الاصطناعي بيجاوب من أرقامك، لو وافقت تشغّله', 'An AI assistant that answers from your own figures, if you agree to turn it on'],
-  ['كشف على فلوسك: درجة واحدة، وصندوق الطوارئ، والخطوة الجاية', 'A money check-up: one score, your emergency fund and the next step'], ['خطط للفرح والمدارس ورمضان، وكاش ولا قسط، وتحديات توفير', 'Plans for a wedding, school and Ramadan, cash or installments, and savings challenges'], ['فلوسك اللي عند حد، ومواعيد رخصة وتأمين وصيانة العربية', 'Money others owe you, and your car’s licence, insurance and service dates'],
+const READY: [IconName, Pair, Pair][] = [
+  ['assets', ['كل اللي تملكه', 'Everything you own'], ['دهب وفضة ونقد وأسهم وصناديق وعقارات وعربية، ناقص اللي عليك.', 'Gold, silver, cash, shares, funds, property and your car, minus what you owe.']],
+  ['markets', ['أسعار لوحدها', 'Prices by themselves'], ['سعر الدهب والعملات من مصادر معروفة، بتاريخها.', 'Gold and currency prices from named sources, with their dates.']],
+  ['analytics', ['كل رقم مشروح', 'Every figure explained'], ['دوس على الرقم تشوف اتحسب إزاي، وملخص كل أسبوع يقولك إيه اتغير وليه.', 'Tap a figure to see how it was worked out. A weekly summary says what changed, and why.']],
+  ['target', ['خطط وأهداف', 'Plans and goals'], ['فرح ومدارس ورمضان وزكاة، وكاش ولا قسط.', 'Weddings, school, Ramadan and zakat, and cash or installments.']],
+  ['chat', ['مساعد من أرقامك', 'An assistant that knows your figures'], ['بيجاوب من سجلاتك أنت، ولو وافقت تشغّله بس.', 'It answers from your own records, only if you agree to turn it on.']],
+  ['key', ['بياناتك بتاعتك', 'Your records are yours'], ['دخول بخطوتين، ونسخة منها أو مسحها في أي وقت.', 'Two-step login, and a copy or their deletion at any time.']],
 ];
 const NOT_YET: Pair[] = [['ربط مباشر بالبنوك أو شركات التداول', 'Direct links to banks or brokers'], ['أسعار البورصة المصرية تلقائي، فبتكتبها بنفسك', 'Automatic Egyptian share prices, so you enter those'], ['تطبيق على المتاجر', 'An app in the stores']];
 const QUESTIONS: [Pair, Pair][] = [
@@ -40,7 +42,7 @@ export default async function Landing() {
     <section className="in"><h2>{t(['بتشتغل إزاي؟', 'How it works'])}</h2><ol className="three">{STEPS.map(([a, b], i) => <li key={a[1]}><span aria-hidden="true">{i + 1}</span><h3>{t(a)}</h3><p>{t(b)}</p></li>)}</ol></section>
     <section className="in split"><div><h2>{t(['اللي تملكه غير صافي ثروتك', 'What you own is not your net worth'])}</h2><p>{t(['القسط والقرض بيتخصموا قدامك، مش بيستخبوا جوّه الإجمالي.', 'Instalments and loans are subtracted in plain sight, not hidden inside a total.'])}</p></div>
       <div>{tag}<dl className="sums">{EXAMPLE.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt><Dot c={k} />{t(CATEGORY[k])}</dt><dd><span className="n">{n(v)}</span></dd></div>)}<dt className="rule">{t(['إجمالي الأصول', 'Total assets'])}</dt><dd className="rule"><span className="n">{n(assets)}</span></dd><dt>{t(['ناقص الالتزامات', 'Minus liabilities'])}</dt><dd><span className="n">−{n(debts)}</span></dd><dt className="rule end">{t(['صافي الثروة', 'Net worth'])}</dt><dd className="rule end"><span className="n">{n(assets - debts)}</span></dd></dl></div></section>
-    <section className="in"><h2>{t(['إيه اللي شغال وإيه اللي لسه؟', 'What works, and what doesn’t yet?'])}</h2><div className="cards" style={{ margin: 0 }}><div><h3>{t(['شغال', 'Works now'])}</h3><ul className="yes">{READY.map(x => <li key={x[1]}>{t(x)}</li>)}</ul></div><div><h3>{t(['لسه مش موجود', 'Not there yet'])}</h3><ul className="no">{NOT_YET.map(x => <li key={x[1]}>{t(x)}</li>)}</ul></div></div></section>
+    <section className="in"><h2>{t(['إيه اللي هتلاقيه؟', 'What is inside'])}</h2><ul className="feats">{READY.map(([icon, a, b]) => <li key={a[1]}><span className="tile"><Icon n={icon} /></span><div><h3>{t(a)}</h3><p>{t(b)}</p></div></li>)}</ul><p className="s gap">{t(['لسه مش موجود: ', 'Not there yet: '])}{NOT_YET.map(x => t(x)).join(t(['، ', '; ']))}.</p></section>
     <section className="in"><h2>{t(['أسئلة', 'Questions'])}</h2>{QUESTIONS.map(([a, b]) => <details className="more" key={a[1]}><summary>{t(a)}</summary><p style={{ paddingBottom: 14 }}>{t(b)}</p></details>)}</section>
     <section className="in"><div className="card enter"><h2>{t(['شوفها بعينك', 'See it for yourself'])}</h2><p>{t(['محفظة تجريبية كاملة: ضيف أصل، وحرّك سعر الدهب، ودوس على أي رقم تشوف اتحسب إزاي. من غير تسجيل.', 'A full example portfolio: add an asset, move the gold price, and tap any figure to see how it was worked out. No sign-up.'])}</p><div className="act"><Link className="btn p" href="/demo">{t(['افتح التجربة', 'Open the demo'])}</Link><Link className="btn" href="/sign-in">{t(['عندي حساب', 'I have an account'])}</Link></div></div></section>
   </>;

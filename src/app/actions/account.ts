@@ -93,10 +93,10 @@ export async function signOut() {
 
 const LANGS = ['ar', 'en'], THEMES = ['dark', 'light', 'system'];
 export async function setLook(f: FormData) {
-  const lang = text(f, 'lang'), theme = text(f, 'theme'), x = { lang: LANGS.includes(lang) ? lang : undefined, theme: THEMES.includes(theme) ? theme : undefined };
-  await remember(x);
+  const lang = text(f, 'lang'), theme = text(f, 'theme'), hide = { on: true, off: false }[text(f, 'hide')] ?? null, x = { lang: LANGS.includes(lang) ? lang : undefined, theme: THEMES.includes(theme) ? theme : undefined }, one = (k: string, ...of: string[]) => of.find(v => v === text(f, k));
+  await remember({ ...x, comfort: one('comfort', 'on', 'off'), forms: one('forms', 'all', 'steps') });
   const account = await currentAccount();
-  if (account) await asPerson(account.id, q => q('update app.profiles set language = coalesce($1, language), theme = coalesce($2, theme) where user_id = $3', [x.lang ?? null, x.theme ?? null, account.id]));
+  if (account) await asPerson(account.id, q => q('update app.profiles set language = coalesce($1, language), theme = coalesce($2, theme), hide_amounts = coalesce($3, hide_amounts) where user_id = $4', [x.lang ?? null, x.theme ?? null, hide, account.id]));
   revalidatePath('/', 'layout');
 }
 
