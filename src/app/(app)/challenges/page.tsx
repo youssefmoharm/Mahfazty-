@@ -7,7 +7,7 @@ import { challengeState } from '@/lib/challenges';
 import { dateText, weeksText } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadChallenges } from '@/server/records';
+import { loadChallenges } from '@/server/store/challenges';
 
 export const metadata: Metadata = { title: 'تحديات التوفير' };
 export default async function Challenges() {

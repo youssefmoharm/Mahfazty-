@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { BigPurchase } from '@/components/big-purchase';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadCheckup } from '@/server/records';
+import { loadCheckup } from '@/server/store/checkup';
 
 export const metadata: Metadata = { title: 'كاش ولا قسط؟' };
 export default async function Purchase() {

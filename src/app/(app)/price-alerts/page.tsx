@@ -6,7 +6,8 @@ import { momentText } from '@/lib/i18n';
 import { FOLLOW, alertName, pounds, priceNow } from '@/lib/price-alerts';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { canMail, loadPriceAlerts } from '@/server/price-alerts';
+import { canMail } from '@/server/mail';
+import { loadPriceAlerts } from '@/server/store/price-alerts';
 
 export const metadata: Metadata = { title: 'تنبيهات الأسعار' };
 

@@ -1,9 +1,9 @@
 import 'server-only';
-import { CURRENCIES, FIRST_DAY, type DayPrices, type MarketSymbol } from '@/lib/types';
+import { CURRENCIES, FIRST_DAY, type DayPrices } from '@/lib/types';
 import { D } from '@/lib/ledger';
 import { today } from '@/lib/i18n';
 import { asJob } from './db';
-import { loadMarket } from './records';
+import { addDay, loadDay, loadMarket } from './store/market';
 
 const OUNCE = '31.1034768', SOURCE = 'currency-api';
 
@@ -25,15 +25,14 @@ export function readDay(body: unknown, date: string): DayPrices['prices'] {
 export async function pricesOf(date: string): Promise<DayPrices | null> {
   const now = today();
   if (!/^\d{4}-\d\d-\d\d$/.test(date) || date < FIRST_DAY || date > now) return null;
-  const { rows } = await asJob(q => q<{ symbol: MarketSymbol; price: string; source: string }>('select symbol, price, source from app.day_prices where on_date = $1', [date]));
-  if (rows.length) return { date, source: rows[0]!.source, prices: Object.fromEntries(rows.map(r => [r.symbol, r.price])) };
+  const stored = await asJob(q => loadDay(q, date)); if (stored) return stored;
   for (const url of [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/xau.min.json`, `https://${date}.currency-api.pages.dev/v1/currencies/xau.min.json`]) {
     try {
       const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
       if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
-      const prices = readDay(await r.json(), date);
-      await asJob(async q => { for (const [symbol, price] of Object.entries(prices)) await q('insert into app.day_prices (on_date, symbol, price, source) values ($1, $2, $3, $4) on conflict do nothing', [date, symbol, price, SOURCE]); });
-      return { date, source: SOURCE, prices };
+      const day = { date, source: SOURCE, prices: readDay(await r.json(), date) };
+      await asJob(q => addDay(q, day));
+      return day;
     } catch (e) { console.warn('A past price was not found:', e instanceof Error ? e.message : e); }
   }
   if (date !== now) return null;

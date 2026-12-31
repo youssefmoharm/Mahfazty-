@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { history } from '@/lib/history';
 import { openBook } from './book';
 import { asJob } from './db';
-import { loadDays } from './records';
+import { loadDays } from './store/market';
 
 /** What the signed-in person's holdings were worth day by day. Past prices are public, so they are read apart from anyone's records. */
 export const openHistory = cache(async () => {

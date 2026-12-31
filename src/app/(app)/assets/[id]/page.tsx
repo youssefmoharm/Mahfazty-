@@ -13,6 +13,7 @@ import { FIRST_DAY } from '@/lib/types';
 import { whyGain, whyValue } from '@/lib/why';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
+import { photosOf } from '@/server/store/photos';
 import { openHistory } from '@/server/history';
 
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +25,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
   if (h.asset.category === 'savings') return <SavingsPage book={book} h={h} />;
   const facts = { totals, portfolio, market, f }, { asset: a, position: p } = h, pound = isPound(a), status = statusOf(h, today), row = (k: Pair, v: React.ReactNode) => (v ? <><dt>{t(k)}</dt><dd>{v}</dd></> : null);
   const symbol = a.category === 'cash' ? (a.currency as 'USD') : a.category === 'gold' || a.category === 'silver' ? a.category : null, avg = p.cost && p.quantity.gt(0) && a.unit !== 'own' ? p.cost.div(p.quantity) : null, purity = purityName(a);
-  const past = await openHistory(), photos = a.category === 'cash' ? null : (await asPerson(book.person.id, q => q<{ id: string; created_at: Date }>('select id, created_at from app.photos where asset_id = $1 order by created_at, id', [a.id]))).rows.map(r => ({ id: r.id, date: dateText(cairoDay(r.created_at), view.lang) }));
+  const past = await openHistory(), photos = a.category === 'cash' ? null : (await asPerson(book.person.id, q => photosOf(q, a.id))).map(r => ({ id: r.id, date: dateText(cairoDay(r.at), view.lang) }));
   // Clearing takes the asset's own transactions with it. Transfers, and money it lent to other records, belong to both sides and stay.
   const every = portfolio.transactions.filter(x => [x.assetId, x.accountId, x.toAssetId].includes(a.id)), own = (x: (typeof every)[0]) => x.assetId === a.id && x.type !== 'transfer' && (!x.accountId || x.accountId === a.id);
   const list = newest(portfolio.transactions.filter(x => !x.deletedAt && [x.assetId, x.accountId, x.toAssetId].includes(a.id)));

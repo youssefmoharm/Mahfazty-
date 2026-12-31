@@ -7,11 +7,15 @@ import type { Market, Portfolio } from '@/lib/types';
 import { requirePerson } from './auth';
 import { asPerson, type Query } from './db';
 import { fillDays } from './prices';
-import { loadMarket, loadPortfolio } from './records';
+import { loadMarket } from './store/market';
+import { loadPortfolio } from './store/portfolio';
 
 export type Result = { ok: true; id: string } | { ok: false; errors: Errors };
 export const refuse = (lang: Lang, ar: string, en: string): Result => ({ ok: false, errors: { form: tr(lang)([ar, en]) } });
+/** The most transactions one person can have, and what someone is told when they get there. */
 export const LIMIT = 5000;
+export const isFull = (p: Portfolio, more = 1) => p.transactions.length + more > LIMIT;
+export const full = (lang: Lang) => refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
 
 /** Reads what the browser sent as plain short text, whatever it claims to be. */
 export function clean(v: unknown): Values {

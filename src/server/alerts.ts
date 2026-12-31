@@ -9,8 +9,8 @@ import { shiftDay } from '@/lib/i18n';
 import { AHEAD, scheduleAlerts } from '@/lib/schedule';
 import { openSchedule } from './schedule';
 import { asPerson } from './db';
-import { loadPriceAlerts } from './price-alerts';
-import { loadCheckup } from './records';
+import { loadPriceAlerts } from './store/price-alerts';
+import { loadCheckup } from './store/checkup';
 
 export const openAlerts = cache(async () => {
   const { totals, market, today, portfolio, plans, snapshots, person, until } = await openSchedule();

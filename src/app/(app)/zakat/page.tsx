@@ -7,7 +7,7 @@ import { dateText, type Pair } from '@/lib/i18n';
 import { SOURCES, rateOfYear, zakat } from '@/lib/zakat';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadZakat } from '@/server/records';
+import { loadZakat } from '@/server/store/zakat';
 
 export const metadata: Metadata = { title: 'الزكاة' };
 

@@ -12,7 +12,7 @@ import type { MarketSymbol } from '@/lib/types';
 import { whyPrice } from '@/lib/why';
 import { openBook } from '@/server/book';
 import { asJob } from '@/server/db';
-import { loadBefore, loadDays } from '@/server/records';
+import { loadBefore, loadDays } from '@/server/store/market';
 
 export const metadata: Metadata = { title: 'الأسواق' };
 

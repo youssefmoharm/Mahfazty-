@@ -5,6 +5,7 @@ import { get, put } from '@vercel/blob';
 import pg from 'pg';
 import { differences, dump, restore, seal, unseal, type Backup } from '@/lib/backup';
 import { asJob } from './db';
+import { addBackup, markRestored, rehearsalDue } from './store/backups';
 
 /** Days a backup is kept. The privacy text in Settings states this number. */
 export const KEEP_DAYS = 60;
@@ -18,13 +19,12 @@ export async function backUp(now = new Date()) {
   if (kept?.statusCode !== 200) throw new Error('The backup could not be read back');
   const copy = Buffer.from(await new Response(kept.stream).arrayBuffer());
   if (!copy.equals(file)) throw new Error('The stored backup differs from what was sent');
-  await asJob(q => q('insert into app.backups (path, bytes) values ($1, $2)', [path, file.length]));
+  await asJob(q => addBackup(q, path, file.length));
   // Once a week, prove that the stored file really brings everything back.
-  const url = process.env.RESTORE_TEST_DATABASE_URL;
-  const due = url && (await asJob(q => q("select 1 from app.backups where restored_at > now() - interval '6 days 12 hours' limit 1"))).rowCount === 0;
+  const url = process.env.RESTORE_TEST_DATABASE_URL, due = url && (await asJob(rehearsalDue));
   if (due) {
     await rehearse(unseal(copy, process.env.BACKUP_KEY), url);
-    await asJob(q => q('update app.backups set restored_at = now() where path = $1', [path]));
+    await asJob(q => markRestored(q, path));
   }
   return { bytes: file.length, rehearsed: !!due };
 }

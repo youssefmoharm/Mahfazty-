@@ -5,11 +5,12 @@ import { ImportFile } from '@/components/import';
 import { cairoDay, dateText } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
+import { recentImports } from '@/server/store/imports';
 
 export const metadata: Metadata = { title: 'استيراد من ملف' };
 export default async function Import() {
   const { person, portfolio, market, view, today, totals, f: { t } } = await openBook(), here = new Set(portfolio.assets.map(a => a.id));
-  const past = (await asPerson(person.id, q => q('select id, assets, created_at from app.imports order by created_at desc limit 20'))).rows.map(r => ({ id: r.id as string, date: cairoDay(r.created_at), assets: (r.assets as string[]).filter(a => here.has(a)) })).filter(r => r.assets.length);
+  const past = (await asPerson(person.id, recentImports)).map(r => ({ id: r.id, date: cairoDay(r.at), assets: r.assets.filter(a => here.has(a)) })).filter(r => r.assets.length);
   const later = (ids: string[]) => portfolio.transactions.filter(x => x.type !== 'open' && [x.assetId, x.toAssetId, x.accountId].some(a => a && ids.includes(a))).length;
   const counts = Object.fromEntries(portfolio.assets.map(a => [a.id, totals.ledger.positions.get(a.id)!.count ? totals.ledger.positions.get(a.id)!.quantity.toFixed() : '0']));
   return <><Link className="back" href="/tools">{t(['كل الأدوات', 'All tools'])}</Link><h1>{t(['استيراد من ملف', 'Import from a file'])}</h1><p className="s mb">{t(['هات أصولك من ملف Excel أو CSV. هتشوفها وتراجعها الأول، ومفيش حاجة بتتحفظ غير لما توافق.', 'Bring your assets in from an Excel or CSV file. You see and check them first, and nothing is saved until you agree.'])}</p>

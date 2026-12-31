@@ -1,7 +1,8 @@
 import { fromSchedule } from '@/server/cron';
 import { refreshInflation } from '@/server/inflation';
 import { emptyTrash } from '@/server/photos';
-import { refreshPrices, takeSnapshots } from '@/server/prices';
+import { refreshPrices } from '@/server/prices';
+import { takeSnapshots } from '@/server/snapshots';
 
 export const maxDuration = 60;
 

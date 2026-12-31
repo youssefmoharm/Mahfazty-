@@ -7,7 +7,8 @@ import { snapshot } from '@/lib/ledger';
 import { spanText, storyOf, yearsOf } from '@/lib/year';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadChallenges, loadGoals } from '@/server/records';
+import { loadChallenges } from '@/server/store/challenges';
+import { loadGoals } from '@/server/store/goals';
 
 export const metadata: Metadata = { title: 'حكاية السنة' };
 export default async function YearPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {

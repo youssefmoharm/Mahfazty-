@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { AssistantPage } from '@/components/assistant-page';
+import { AssistantPage } from '@/app/(app)/assistant/assistant-page';
 import { isId } from '@/lib/entry';
 import { requirePerson } from '@/server/auth';
 import { loadChat } from '@/server/chat';

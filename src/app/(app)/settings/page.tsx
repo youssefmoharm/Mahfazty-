@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { cairoDay, dateText, momentText, tr, type Pair } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
+import { lastBackup } from '@/server/store/backups';
 import { locale } from '@/server/locale';
 import { isOwner } from '@/server/feedback';
 
@@ -15,7 +16,7 @@ const THEMES: [string, Pair][] = [['dark', ['داكن', 'Dark']], ['light', ['ف
 
 export default async function Settings() {
   const { person: { id, email, profile: p }, portfolio, snapshots } = await openBook(), { comfort } = await locale(), t = tr(p.lang);
-  const { taken, restored } = (await asPerson(id, q => q<{ taken: Date | null; restored: Date | null }>('select max(taken_at) as taken, max(restored_at) as restored from app.backups'))).rows[0]!;
+  const { taken, restored } = await asPerson(id, lastBackup);
   const late = taken !== null && Date.now() - taken.getTime() > 15 * 36e5;
   const go = (href: string, icon: IconName, name: Pair, text: Pair) => <Link className="line" href={href}><span className="tile"><Icon n={icon} size={20} /></span><span><b>{t(name)}</b><span className="s">{t(text)}</span></span><Icon n="chevron" size={18} /></Link>;
   return <><h1 className="mb">{t(['الإعدادات', 'Settings'])}</h1><div className="cards">

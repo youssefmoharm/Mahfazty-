@@ -100,7 +100,7 @@ the inference APIs (Settings, Data Controls), create an API key, set it as `GROQ
 
 Each free model allows about 100 requests a day for the whole app, and one message can take two or three. When a model runs out the next in
 `AI_MODELS` takes over, and after the last one people see that the limit is reached and can use the ready questions. `MINE` and `EVERYONE` in
-`src/server/chat.ts` share the messages out.
+`src/server/chat/keep.ts` share the messages out.
 
 Before the first message each person agrees that their questions, and the figures and asset names an answer needs, go to Groq. Their name, email
 and transaction notes are never sent. The model only reads, through four tools in `src/lib/chat.ts`; the app works out every figure, and a

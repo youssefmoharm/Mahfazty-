@@ -7,7 +7,8 @@ import { openBook } from './book';
 import { asPerson } from './db';
 import { openHistory } from './history';
 import { loadInflation } from './inflation';
-import { loadGoals, loadZakat } from './records';
+import { loadGoals } from './store/goals';
+import { loadZakat } from './store/zakat';
 
 /** Works out each answer from the signed-in person's records. */
 export async function answerAll(asks: Ask[]): Promise<Answer[]> {

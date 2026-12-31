@@ -8,7 +8,7 @@ import { CURRENCY, dateText } from '@/lib/i18n';
 import { CURRENCIES, type MarketSymbol } from '@/lib/types';
 import { openBook } from '@/server/book';
 import { asJob } from '@/server/db';
-import { loadBefore } from '@/server/records';
+import { loadBefore } from '@/server/store/market';
 
 export const metadata: Metadata = { title: 'الأسواق' };
 

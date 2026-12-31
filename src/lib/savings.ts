@@ -1,6 +1,7 @@
 // Bank certificates and savings circles (gam'eya): when money is due and how much. The money itself lives in the
 // transactions, so what is paid, received or owed is always worked out from them. No database or screen code here.
 import { D } from './ledger';
+import { newTx, nextSeq } from './transactions';
 import type { Alert } from './alerts';
 import type { Pair } from './i18n';
 import type { Asset, Portfolio, Tx } from './types';
@@ -86,29 +87,24 @@ export function circleState(c: Circle, p: Portfolio, today: string): CircleState
   return { sum, paid, received, receivesOn: payDay(c, c.turn), next: paid < c.members ? payDay(c, paid + 1) : null, late, done: paid >= c.members && received, balance: each.times(paid).minus(received ? sum : 0) };
 }
 
-const blank = (id: string, type: Tx['type'], date: string, seq: number): Tx => ({
-  id, seq, type, date, assetId: null, toAssetId: null, accountId: null, liabilityId: null, quantity: null, amount: null, currency: 'EGP', rate: '1', price: null, cost: null, gift: false,
-  making: null, dayPrice: null, daySource: null, fee: null, memo: null, createdAt: new Date().toISOString(), deletedAt: null, edits: 0,
-});
-const nextSeq = (p: Portfolio) => p.transactions.reduce((m, x) => Math.max(m, x.seq), 0) + 1;
 /** Paying: money the circle holds for the person until their turn, and paying off what they owe after it. */
 export function payCircle(c: Circle, p: Portfolio, id: string, date: string, accountId: string | null): Tx {
-  const x = { ...blank(id, circleState(c, p, date).received ? 'repay' : 'buy', date, nextSeq(p)), amount: new D(c.installment).toFixed(), accountId };
+  const x = { ...newTx(id, circleState(c, p, date).received ? 'repay' : 'buy', date, nextSeq(p)), amount: new D(c.installment).toFixed(), accountId };
   return x.type === 'repay' ? { ...x, liabilityId: c.liabilityId } : { ...x, assetId: c.assetId, quantity: x.amount };
 }
 /** Receiving: the person's own payments come back, and the rest is owed until the last payment. */
 export function receiveCircle(c: Circle, p: Portfolio, ids: [string, string], date: string, accountId: string | null): Tx[] {
   const { paid, sum } = circleState(c, p, date), back = new D(c.installment).times(paid), rest = sum.minus(back), seq = nextSeq(p);
   return [
-    ...(back.gt(0) ? [{ ...blank(ids[0], 'sell', date, seq), assetId: c.assetId, quantity: back.toFixed(), amount: back.toFixed(), accountId }] : []),
-    ...(rest.gt(0) ? [{ ...blank(ids[1], 'borrow', date, seq + 1), liabilityId: c.liabilityId, amount: rest.toFixed(), accountId }] : []),
+    ...(back.gt(0) ? [{ ...newTx(ids[0], 'sell', date, seq), assetId: c.assetId, quantity: back.toFixed(), amount: back.toFixed(), accountId }] : []),
+    ...(rest.gt(0) ? [{ ...newTx(ids[1], 'borrow', date, seq + 1), liabilityId: c.liabilityId, amount: rest.toFixed(), accountId }] : []),
   ];
 }
 /** What someone already had in a circle, or owed it, when they added it here. */
 export function openCircle(c: Circle, id: string, today: string, seq: number): Tx | null {
   const each = new D(c.installment), left = each.times(c.members - c.paidBefore), put = each.times(c.paidBefore);
-  if (c.receivedBefore) return left.gt(0) ? { ...blank(id, 'borrow', today, seq), liabilityId: c.liabilityId, amount: left.toFixed() } : null;
-  return put.gt(0) ? { ...blank(id, 'open', today, seq), assetId: c.assetId, quantity: put.toFixed(), price: '1', cost: put.toFixed() } : null;
+  if (c.receivedBefore) return left.gt(0) ? { ...newTx(id, 'borrow', today, seq), liabilityId: c.liabilityId, amount: left.toFixed() } : null;
+  return put.gt(0) ? { ...newTx(id, 'open', today, seq), assetId: c.assetId, quantity: put.toFixed(), price: '1', cost: put.toFixed() } : null;
 }
 
 export const isCircle = (a: Pick<Asset, 'form'>) => a.form === 'circle';

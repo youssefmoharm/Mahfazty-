@@ -4,10 +4,11 @@ import { today, tr } from '@/lib/i18n';
 import { MOST, prepareRow } from '@/lib/import';
 import type { DayPrices } from '@/lib/types';
 import { requirePerson } from '@/server/auth';
-import { LIMIT, change, clean, refuse, type Result } from '@/server/change';
+import { change, clean, full, isFull, refuse, type Result } from '@/server/change';
 import { pricesOf } from '@/server/day-prices';
 import { reload } from '@/server/form';
-import { addAsset, addTx } from '@/server/records';
+import { addImport, hasImport, importedAssets, removeImport } from '@/server/store/imports';
+import { addAsset, addTx, clearAsset } from '@/server/store/portfolio';
 
 const DAYS = 60;
 /** Gold and silver prices on the purchase dates, as far as they can be found in a few seconds. A date without one is saved without a split. */
@@ -26,8 +27,8 @@ export async function importAssets(id: unknown, rows: unknown): Promise<Result> 
   const days = await daysOf(list.filter(r => r.v.category === 'gold' || r.v.category === 'silver').map(r => r.v.acquiredOn ?? '').filter(Boolean));
   return change(async ({ q, userId, lang, portfolio, market }) => {
     // A second tap on Save arrives with the same id and changes nothing.
-    if ((await q('select from app.imports where id = $1', [id])).rowCount) return { ok: true, id };
-    if (portfolio.transactions.length + list.length > LIMIT) return refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
+    if (await hasImport(q, id)) return { ok: true, id };
+    if (isFull(portfolio, list.length)) return full(lang);
     const saved: string[] = [];
     for (const [i, r] of list.entries()) {
       if (!isId(r.asset) || !isId(r.tx)) return reload(lang);
@@ -35,7 +36,7 @@ export async function importAssets(id: unknown, rows: unknown): Promise<Result> 
       if (Object.keys(p.errors).length || !p.asset || !p.tx) return { ok: false, errors: { form: t([`مفيش حاجة اتحفظت. السطر ${i + 1} من اللي اخترتهم: ${Object.values(p.errors)[0] ?? '—'}`, `Nothing was saved. Row ${i + 1} of those you chose: ${Object.values(p.errors)[0] ?? '—'}`]) } };
       await addAsset(q, userId, p.asset); await addTx(q, userId, p.tx); saved.push(p.asset.id);
     }
-    await q('insert into app.imports (id, user_id, assets) values ($1, $2, $3)', [id, userId, saved]);
+    await addImport(q, userId, id, saved);
     return { ok: true, id };
   });
 }
@@ -44,8 +45,8 @@ export async function importAssets(id: unknown, rows: unknown): Promise<Result> 
 export async function undoImport(id: unknown): Promise<Result> {
   return change(async ({ q, userId, lang }) => {
     if (!isId(id)) return reload(lang);
-    const row = (await q('select assets from app.imports where id = $1 and user_id = $2', [id, userId])).rows[0] as { assets: string[] } | undefined;
-    if (row) { for (const a of row.assets) await q('select app.clear_asset($1)', [a]); await q('delete from app.imports where id = $1 and user_id = $2', [id, userId]); }
+    const added = await importedAssets(q, userId, id);
+    if (added) { for (const a of added) await clearAsset(q, a); await removeImport(q, userId, id); }
     return { ok: true, id };
   });
 }

@@ -1,17 +1,18 @@
 'use server';
-import { isId, type Errors, type Values } from '@/lib/entry';
-import { readNumber } from '@/lib/format';
-import { shiftDay, today, tr, type Lang } from '@/lib/i18n';
+import { isId, type Values } from '@/lib/entry';
+import { shiftDay, today, tr } from '@/lib/i18n';
 import { D, rateOf } from '@/lib/ledger';
 import { EVERY, PAYS, addMonths, circleState, openCircle, payCircle, receiveCircle, type Certificate, type Circle } from '@/lib/savings';
+import { newTx, nextSeq } from '@/lib/transactions';
 import { CURRENCIES, type Asset, type Tx } from '@/lib/types';
 import { WRONG_ACCOUNT, broken, cashAccount } from '@/server/accounts';
 import { requirePerson } from '@/server/auth';
-import { LIMIT, change, clean, refuse, type Result } from '@/server/change';
+import { change, clean, full, isFull, refuse, type Result } from '@/server/change';
 import { isDay, reader, reload } from '@/server/form';
 import { pricesOf } from '@/server/day-prices';
 import type { Query } from '@/server/db';
-import { addAsset, addTx, loadPlans } from '@/server/records';
+import { addAsset, addLiability, addTx, setAcquired } from '@/server/store/portfolio';
+import * as plans from '@/server/store/savings';
 
 const asset = (id: string, name: string, form: 'certificate' | 'circle', currency: Asset['currency'], acquiredOn: string | null): Asset => ({ id, category: 'savings', name, unit: 'money', currency, fineness: null, form, kind: null, location: null, acquiredOn, priceMode: 'manual' });
 function readTerms(v: Values, r: ReturnType<typeof reader>): Omit<Certificate, 'assetId'> {
@@ -27,20 +28,17 @@ export async function saveCertificate(values: unknown, assetId: unknown, txId: u
   return change(async ({ q, userId, lang, portfolio, market }) => {
     if (!isId(assetId) || !isId(txId)) return reload(lang);
     if (portfolio.assets.some(a => a.id === assetId)) return { ok: true, id: assetId };
-    if (portfolio.transactions.length >= LIMIT) return refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
+    if (isFull(portfolio)) return full(lang);
     const r = reader(v, lang), name = r.name(), principal = r.number('principal', 1e12), terms = readTerms(v, r), currency = CURRENCIES.find(c => c === v.currency) ?? 'EGP';
     const account = cashAccount(portfolio, v.accountId, currency), rate = currency === 'EGP' ? new D(1) : day?.prices[currency] ? new D(day.prices[currency]!) : rateOf(currency, market);
     if (account === undefined) r.errors.accountId = r.t(WRONG_ACCOUNT);
     if (!rate) r.errors.currency = r.t(['سعر العملة دي مش متاح دلوقتي.', 'There is no rate for this currency right now.']);
     if (Object.keys(r.errors).length || !principal || !rate) return { ok: false, errors: r.errors };
-    const a = asset(assetId, name, 'certificate', currency, terms.startsOn), seq = portfolio.transactions.reduce((m, x) => Math.max(m, x.seq), 0) + 1;
-    const x: Tx = {
-      id: txId, seq, type: account ? 'buy' : 'open', date: account ? terms.startsOn : today(), assetId, toAssetId: null, accountId: account?.id ?? null, liabilityId: null, quantity: principal, amount: account ? principal : null, currency, rate: rate.toFixed(6),
-      price: account ? null : '1', cost: account ? null : new D(principal).times(rate).toFixed(2), gift: false, making: null, dayPrice: null, daySource: null, fee: null, memo: null, createdAt: new Date().toISOString(), deletedAt: null, edits: 0,
-    };
+    const a = asset(assetId, name, 'certificate', currency, terms.startsOn);
+    const x: Tx = { ...newTx(txId, account ? 'buy' : 'open', account ? terms.startsOn : today(), nextSeq(portfolio)), assetId, quantity: principal, currency, rate: rate.toFixed(6), ...(account ? { accountId: account.id, amount: principal } : { price: '1', cost: new D(principal).times(rate).toFixed(2) }) };
     const bad = broken({ ...portfolio, assets: [...portfolio.assets, a], transactions: [...portfolio.transactions, x] }, lang); if (bad) return bad;
     await addAsset(q, userId, a); await addTx(q, userId, x);
-    await q('insert into app.certificates (asset_id, user_id, rates, pays, starts_on, ends_on) values ($1, $2, $3, $4, $5, $6)', [assetId, userId, terms.rates, terms.pays, terms.startsOn, terms.endsOn]);
+    await plans.addCertificate(q, userId, { assetId, ...terms });
     return { ok: true, id: assetId };
   });
 }
@@ -51,9 +49,9 @@ export async function changeCertificate(values: unknown, assetId: unknown): Prom
     if (!isId(assetId)) return reload(lang);
     const r = reader(v, lang), c = readTerms(v, r);
     if (Object.keys(r.errors).length) return { ok: false, errors: r.errors };
-    const done = await q('update app.certificates set rates = $1, pays = $2, starts_on = $3, ends_on = $4 where asset_id = $5 and user_id = $6', [c.rates, c.pays, c.startsOn, c.endsOn, assetId, userId]);
-    await q('update app.assets set acquired_on = $1 where id = $2 and user_id = $3', [c.startsOn, assetId, userId]);
-    return done.rowCount ? { ok: true, id: assetId } : reload(lang);
+    const done = await plans.changeCertificate(q, userId, { assetId, ...c });
+    await setAcquired(q, userId, assetId, c.startsOn);
+    return done ? { ok: true, id: assetId } : reload(lang);
   });
 }
 
@@ -63,20 +61,20 @@ export async function saveCircle(values: unknown, ids: unknown): Promise<Result>
     const { asset: assetId, liability: liabilityId, tx: txId } = id;
     if (!isId(assetId) || !isId(liabilityId) || !isId(txId)) return reload(lang);
     if (portfolio.assets.some(a => a.id === assetId)) return { ok: true, id: assetId };
-    if (portfolio.transactions.length >= LIMIT) return refuse(lang, 'وصلت لأقصى عدد معاملات.', 'You have reached the maximum number of transactions.');
+    if (isFull(portfolio)) return full(lang);
     const r = reader(v, lang), name = r.name(), installment = r.number('installment', 1e9), members = r.whole('members', 2, 100), turn = r.whole('turn', 1, members), paidBefore = r.whole('paidBefore', 0, members), startsOn = r.day('startsOn', false);
     if (startsOn > shiftDay(today(), 366)) r.errors.startsOn = r.t(['التاريخ بعيد أوي.', 'That date is too far away.']);
     if (Object.keys(r.errors).length || !installment) return { ok: false, errors: r.errors };
     const c: Circle = { assetId, liabilityId, installment, every: EVERY.find(x => x === v.every) ?? 'month', members, turn, startsOn, paidBefore, receivedBefore: v.received === 'yes' };
     await addAsset(q, userId, asset(assetId, name, 'circle', 'EGP', null));
-    await q("insert into app.liabilities (id, user_id, name, currency) values ($1, $2, $3, 'EGP')", [liabilityId, userId, name]);
-    await q('insert into app.circles (asset_id, user_id, liability_id, installment, every, members, turn, starts_on, paid_before, received_before) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [assetId, userId, liabilityId, installment, c.every, members, turn, startsOn, paidBefore, c.receivedBefore]);
-    const x = openCircle(c, txId, today(), portfolio.transactions.reduce((m, y) => Math.max(m, y.seq), 0) + 1);
+    await addLiability(q, userId, { id: liabilityId, name, currency: 'EGP' });
+    await plans.addCircle(q, userId, c);
+    const x = openCircle(c, txId, today(), nextSeq(portfolio));
     if (x) await addTx(q, userId, x);
     return { ok: true, id: assetId };
   });
 }
-const circleOf = async (q: Query, userId: string, id: unknown) => (await loadPlans(q, userId)).circles.find(c => c.assetId === id);
+const circleOf = async (q: Query, userId: string, id: unknown) => (await plans.loadPlans(q, userId)).circles.find(c => c.assetId === id);
 
 /** Records one payment, or the day the whole sum was received. */
 export async function moveCircle(kind: unknown, assetId: unknown, ids: unknown, date: unknown, accountId: unknown, paid: unknown): Promise<Result> {
@@ -103,7 +101,7 @@ export async function changeCircle(values: unknown, assetId: unknown): Promise<R
     const c = await circleOf(q, userId, assetId); if (!c) return reload(lang);
     const r = reader(v, lang), turn = r.whole('turn', 1, c.members), startsOn = r.day('startsOn', false);
     if (Object.keys(r.errors).length) return { ok: false, errors: r.errors };
-    await q('update app.circles set turn = $1, starts_on = $2 where asset_id = $3 and user_id = $4', [turn, startsOn, c.assetId, userId]);
+    await plans.changeCircle(q, userId, { assetId: c.assetId, turn, startsOn });
     return { ok: true, id: c.assetId };
   });
 }

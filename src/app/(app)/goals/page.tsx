@@ -5,7 +5,7 @@ import { progress, shared } from '@/lib/goals';
 import { dateText } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
-import { loadGoals } from '@/server/records';
+import { loadGoals } from '@/server/store/goals';
 
 export const metadata: Metadata = { title: 'الأهداف' };
 
