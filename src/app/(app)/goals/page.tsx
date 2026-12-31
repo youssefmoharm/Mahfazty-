@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Empty, Num } from '@/components/ui';
 import { progress, shared } from '@/lib/goals';
@@ -6,8 +5,9 @@ import { dateText } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadGoals } from '@/server/store/goals';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الأهداف' };
+export const generateMetadata = titled(['الأهداف', 'Goals']);
 
 export default async function Goals() {
   const { person, portfolio, totals, market, view, today, f } = await openBook(), { t } = f, goals = await asPerson(person.id, q => loadGoals(q, person.id)), twice = [...shared(goals)].map(id => portfolio.assets.find(a => a.id === id)?.name).filter(Boolean);

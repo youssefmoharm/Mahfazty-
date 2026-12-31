@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ProfitChart, WorthChart } from '@/components/profit';
 import { Sources } from '@/components/sources';
@@ -11,8 +10,9 @@ import type { Category } from '@/lib/types';
 import { whyEver, whyHeld, whyIncome, whySold, whySum } from '@/lib/why';
 import { openBook } from '@/server/book';
 import { openHistory } from '@/server/history';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'التحليلات' };
+export const generateMetadata = titled(['التحليلات', 'Analytics']);
 const PERIODS: [string, Pair, number][] = [['1m', ['شهر', '1M'], 30], ['6m', ['6 شهور', '6M'], 182], ['1y', ['سنة', '1Y'], 365], ['all', ['من الأول', 'Since the start'], 0]];
 const ZERO = new D(0), before = (list: DayPoint[], d: string) => list.filter(p => p.date <= d).at(-1);
 

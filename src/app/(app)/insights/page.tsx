@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Num } from '@/components/ui';
@@ -7,8 +6,9 @@ import { usageOf, weekOf } from '@/lib/usage';
 import { requireOwner } from '@/server/feedback';
 import { asJob } from '@/server/db';
 import { loadUses } from '@/server/store/usage';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'استخدام التطبيق' };
+export const generateMetadata = titled(['استخدام التطبيق', 'App usage']);
 /** For the people who run Mahfazty. Everyone else is told the page does not exist. */
 export default async function Insights({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const me = await requireOwner(); if (!me) notFound();

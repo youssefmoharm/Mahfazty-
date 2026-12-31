@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { METALS, MarketRow, goldClosed } from '@/components/market';
 import { SourceLink } from '@/components/sources';
@@ -9,8 +8,9 @@ import { CURRENCIES, type MarketSymbol } from '@/lib/types';
 import { openBook } from '@/server/book';
 import { asJob } from '@/server/db';
 import { loadBefore } from '@/server/store/market';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الأسواق' };
+export const generateMetadata = titled(['الأسواق', 'Markets']);
 
 export default async function Markets() {
   const book = await openBook(), { market, totals, f, view, today } = book, { t } = f, before = await asJob(loadBefore);

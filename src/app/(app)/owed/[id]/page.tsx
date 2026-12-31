@@ -7,7 +7,9 @@ import { Num, TxRow, newest } from '@/components/ui';
 import { CURRENCY, dateText } from '@/lib/i18n';
 import { D } from '@/lib/ledger';
 import { openSchedule } from '@/server/schedule';
+import { titled } from '@/server/title';
 
+export const generateMetadata = titled(['فلوس ليك عند حد', 'Money owed to you']);
 export default async function OwedOne({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, book = await openSchedule(), { schedule, portfolio, totals, today, view, f } = book, { t } = f, a = portfolio.assets.find(x => x.id === id && x.category === 'lent'); if (!a) notFound();
   const left = totals.ledger.positions.get(a.id)!.quantity, on = schedule.owed!.find(o => o.assetId === a.id)?.dueOn ?? null, every = portfolio.transactions.filter(x => x.assetId === a.id), live = every.filter(x => !x.deletedAt), lent = live.filter(x => x.type !== 'sell').reduce((s, x) => s.plus(x.quantity ?? 0), new D(0)), back = lent.minus(left), n = lent.gt(0) ? back.div(lent).times(100).toNumber() : 0, coin = t(CURRENCY[a.currency]), accounts = accountsIn(book, a.currency);

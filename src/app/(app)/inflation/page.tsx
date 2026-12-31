@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Sources } from '@/components/sources';
 import { Empty, Gain, Num } from '@/components/ui';
@@ -9,8 +8,9 @@ import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { openHistory } from '@/server/history';
 import { loadInflation } from '@/server/inflation';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'العائد الحقيقي' };
+export const generateMetadata = titled(['العائد الحقيقي', 'Real return']);
 
 export default async function Inflation() {
   const book = await openBook(), { person, portfolio, totals, market, view, today, f } = book, { t } = f, c = cpiOf(await asPerson(person.id, loadInflation)), title = t(['العائد الحقيقي بعد التضخم', 'Real return after inflation']);

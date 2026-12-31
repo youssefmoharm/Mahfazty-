@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { StoryPicture } from '@/components/story';
 import { Empty } from '@/components/ui';
@@ -9,8 +8,9 @@ import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadChallenges } from '@/server/store/challenges';
 import { loadGoals } from '@/server/store/goals';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'حكاية السنة' };
+export const generateMetadata = titled(['حكاية السنة', 'Year in review']);
 export default async function YearPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   const { person, portfolio, market, snapshots, totals, today, view, f } = await openBook(), { t } = f, [goals, challenges] = await asPerson(person.id, async q => [await loadGoals(q, person.id), await loadChallenges(q, person.id)] as const);
   const years = yearsOf(snapshots, today), asked = Number((await searchParams).y), year = years.includes(asked) ? asked : years[0]!, all = [...snapshots.filter(s => s.date < today), snapshot(portfolio, market, today)];

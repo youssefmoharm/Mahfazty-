@@ -13,15 +13,15 @@ import newer from './newer.mjs';
 import sizes from './sizes.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const APP = 54331, AUTH = 54332, DB = `e2e_${Date.now()}`, at = role => `postgres://${role}@127.0.0.1:${process.env.PGPORT_LOCAL ?? 54329}/${DB}`, site = `http://localhost:${APP}`, shots = process.env.SHOTS;
+const APP = Number(process.env.E2E_PORT ?? 54331), AUTH = APP + 1, DB = `e2e_${APP}_${Date.now()}`, at = role => `postgres://${role}@127.0.0.1:${process.env.PGPORT_LOCAL ?? 54329}/${DB}`, site = `http://localhost:${APP}`, shots = process.env.SHOTS;
 execFileSync('./scripts/local-db.sh', [DB], { stdio: 'inherit' });
 if (shots) mkdirSync(shots, { recursive: true });
 const owner = new pg.Client({ connectionString: at('owner') }); await owner.connect();
 const auth = await startAuth(AUTH);
 // Stands in for the private storage that keeps the encrypted copies.
-const copies = new Map(), BLOB = 54333, blob = createServer(async (q, r) => { const path = new URL(q.url, 'http://x').searchParams.get('pathname'), parts = []; for await (const c of q) parts.push(c); if (q.method === 'PUT') copies.set(path, Buffer.concat(parts)); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ url: `http://localhost/${path}`, downloadUrl: '', pathname: path, contentType: '', contentDisposition: '', etag: '' })); }).listen(BLOB);
+const copies = new Map(), BLOB = APP + 2, blob = createServer(async (q, r) => { const path = new URL(q.url, 'http://x').searchParams.get('pathname'), parts = []; for await (const c of q) parts.push(c); if (q.method === 'PUT') copies.set(path, Buffer.concat(parts)); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ url: `http://localhost/${path}`, downloadUrl: '', pathname: path, contentType: '', contentDisposition: '', etag: '' })); }).listen(BLOB);
 // Stands in for the model: streams words and tool calls the way the provider does, and records what it was sent.
-const asked = [], AI = 54334, line = delta => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`, call = (name, args) => line({ tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: JSON.stringify(args) } }] });
+const asked = [], AI = APP + 3, line = delta => `data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`, call = (name, args) => line({ tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: JSON.stringify(args) } }] });
 const ai = createServer(async (q, r) => {
   const parts = []; for await (const c of q) parts.push(c);
   // Speech comes back as text, and one sentence comes back as an entry.
@@ -43,7 +43,7 @@ const ai = createServer(async (q, r) => {
   return say(/شقة/.test(system.split('Remembered')[1] ?? '') ? 'فاكر إنك بتجمّع لشقة.' : 'أهلًا بيك. ', ' نتكلم في إيه؟');
 }).listen(AI);
 // Stands in for Telegram: keeps what the bot was told to do.
-const told = [], TELEGRAM = 54335, telegram = createServer(async (q, r) => { const parts = []; for await (const c of q) parts.push(c); const method = q.url.split('/').at(-1), body = JSON.parse(Buffer.concat(parts).toString() || '{}'); told.push({ method, ...body }); const hook = told.findLast(x => x.method === 'setWebhook')?.url ?? ''; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: true, result: method === 'getMe' ? { username: 'mahfazty_test_bot' } : method === 'getWebhookInfo' ? { url: hook } : true })); }).listen(TELEGRAM);
+const told = [], TELEGRAM = APP + 4, telegram = createServer(async (q, r) => { const parts = []; for await (const c of q) parts.push(c); const method = q.url.split('/').at(-1), body = JSON.parse(Buffer.concat(parts).toString() || '{}'); told.push({ method, ...body }); const hook = told.findLast(x => x.method === 'setWebhook')?.url ?? ''; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: true, result: method === 'getMe' ? { username: 'mahfazty_test_bot' } : method === 'getWebhookInfo' ? { url: hook } : true })); }).listen(TELEGRAM);
 const env = { ...process.env, TELEGRAM_API_URL: `http://localhost:${TELEGRAM}`, TELEGRAM_BOT_TOKEN: '1:only-for-local-tests', NODE_OPTIONS: `--import ${new URL('./offline.mjs', import.meta.url)}`, GROQ_API_URL: `http://localhost:${AI}`, GROQ_API_KEY: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com, salma@example.com, dina@example.com, nour@example.com, amr@example.com, boss@example.com, owner@example.com', OWNER_EMAILS: 'owner@example.com, boss@example.com' };
 const app = spawn('node_modules/.bin/next', ['start', '-p', String(APP)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; app.stdout.on('data', d => (log += d)); app.stderr.on('data', d => (log += d));
@@ -76,14 +76,27 @@ async function join(page, email, base = 'EGP') {
 }
 
 try {
-  // `ONLY=newer`, `ONLY=growing` or `ONLY=sizes` before `npm run test:e2e` runs just those journeys, which do not build on the others.
-  if (!process.env.ONLY) {
+  // `ONLY=main`, `newer`, `growing` or `sizes` before `npm run test:e2e` runs just those journeys, which do not build on the others.
+  // With a different `E2E_PORT` for each, ten apart, they can run side by side.
+  if (!process.env.ONLY || process.env.ONLY === 'main') {
   const a = await person(), b = await person({ viewport: { width: 390, height: 844 } }), { page } = a;
   await step('pages before the app open in both languages', async () => {
     await page.goto('/'); await shot(page, 'landing-ar'); await has(page, 'كل اللي تملكه');
     await page.click('button[name=lang]'); await page.locator('h1 b', { hasText: 'One Clear' }).waitFor(); assert.equal(await page.getAttribute('html', 'dir'), 'ltr'); await shot(page, 'landing-en');
     await page.click('button[name=lang]'); await page.locator('h1 b', { hasText: 'في صورة' }).waitFor();
     assert.equal((await page.goto('/nothing-here')).status(), 404);
+  });
+  await step('the privacy page, the tab titles and the shared link follow the language', async () => {
+    await page.goto('/'); await page.click('.foot a'); await page.waitForURL('**/privacy'); await has(page, 'محفوظ فين', 'Neon', '60 يوم'); assert.equal(await page.title(), 'الخصوصية | محفظتى'); await shot(page, 'privacy-ar');
+    await page.click('button[name=lang]'); await page.locator('h1', { hasText: 'Privacy' }).waitFor(); await has(page, 'Where it is kept', 'delete your whole account'); assert.doesNotMatch(await page.locator('article').innerText(), /[\u0600-\u06ff]/);
+    await page.goto('/sign-in'); assert.equal(await page.title(), 'Sign in | Mahfazty'); await page.goto('/'); assert.match(await page.title(), /^Mahfazty/);
+    for (const [s, a] of [['meta[property="og:image"]', 'content'], ['link[rel="apple-touch-icon"]', 'href']]) { const url = await page.locator(s).first().getAttribute(a); assert.equal((await fetch(site + new URL(url, site).pathname)).status, 200, url); }
+    assert.equal(await page.locator('meta[name=robots]').first().getAttribute('content'), 'noindex');
+    await page.click('button[name=lang]'); await page.locator('h1 b', { hasText: 'في صورة' }).waitFor();
+  });
+  await step('a page can only load from and talk to our own address', async () => {
+    const policy = (await fetch(site)).headers.get('content-security-policy'); for (const rule of ["default-src 'self'", "connect-src 'self'", "frame-ancestors 'none'"]) assert.ok(policy.includes(rule), rule); assert.ok(!policy.includes('unsafe-eval'));
+    const other = await a.context.newPage(); await other.goto('/'); assert.equal(await other.evaluate(url => fetch(url, { mode: 'no-cors' }).then(() => 'sent', () => 'blocked'), `http://localhost:${AUTH}/`), 'blocked'); await other.close();
   });
   await step('the app is closed to anyone without an account', async () => {
     for (const path of ['/overview', '/assets', '/transactions/new', '/settings', '/api/export']) { await page.goto(path); assert.match(page.url(), /\/sign-in/, path); }

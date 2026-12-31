@@ -19,10 +19,11 @@ import { locale } from '@/server/locale';
 import { openAlerts } from '@/server/alerts';
 import { openBook } from '@/server/book';
 import { refreshIfOld } from '@/server/prices';
+import { NAME } from '@/server/title';
 import '../brand.css';
 import '../app.css';
 
-export const metadata: Metadata = { title: { default: 'محفظتى', template: '%s | محفظتى' }, icons: { icon: '/brand/app-icon-dark.svg' }, robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> { const { t } = await locale(), name = t(NAME); return { title: { default: name, template: `%s | ${name}` }, icons: { icon: '/brand/app-icon-dark.svg', apple: '/brand/app-icon-180.png' }, robots: { index: false } }; }
 // Every page here belongs to one signed-in person, so nothing is built ahead of time.
 export const dynamic = 'force-dynamic';
 export const generateViewport = async (): Promise<Viewport> => { const { profile: { theme } } = await requirePerson(), light = '#FDF8F3', dark = '#081313'; return { width: 'device-width', initialScale: 1, themeColor: theme === 'light' ? light : theme === 'system' ? [{ media: '(prefers-color-scheme: light)', color: light }, { media: '(prefers-color-scheme: dark)', color: dark }] : dark }; };

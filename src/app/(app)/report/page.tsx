@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Empty, Gain, Num } from '@/components/ui';
 import { dateText, monthText } from '@/lib/i18n';
 import { monthReport, monthsOf } from '@/lib/report';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'التقرير الشهري' };
+export const generateMetadata = titled(['التقرير الشهري', 'Monthly report']);
 
 export default async function Report() {
   const { portfolio, snapshots, market, view, today, f } = await openBook(), { t } = f;

@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MemoryRow, MemorySwitch, Sure } from '@/components/assistant';
 import { dateText, tr } from '@/lib/i18n';
 import { requirePerson } from '@/server/auth';
 import { loadMemories, openAssistant } from '@/server/chat';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'اللي فاكره عنك' };
+export const generateMetadata = titled(['اللي فاكره عنك', 'What it remembers']);
 export default async function MemoryPage() {
   const { id, profile: { lang } } = await requirePerson(), t = tr(lang), [list, { ready, agreed, memory }] = await Promise.all([loadMemories(id), openAssistant(id)]);
   return <><Link className="back" href="/assistant">{t(['المساعد', 'Assistant'])}</Link><h1>{t(['اللي المساعد فاكره عنك', 'What the assistant remembers'])}</h1><p className="s mb">{t(['حاجات ثابتة قلتها له، زي أهدافك وخططك. أرصدتك وأسعارك مش بتتحفظ هنا، وبيحسبها من جديد كل مرة.', 'Lasting things you told it, such as goals and plans. Balances and prices are not kept here; it works them out fresh each time.'])}</p>

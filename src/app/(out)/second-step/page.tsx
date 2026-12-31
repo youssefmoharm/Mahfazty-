@@ -3,6 +3,9 @@ import { leave } from '@/app/actions/security';
 import { SecondStepForm } from '@/components/security';
 import { waitingAccount } from '@/server/auth';
 import { locale } from '@/server/locale';
+import { titled } from '@/server/title';
+
+export const generateMetadata = titled(['الدخول بخطوتين', 'Two-step login']);
 export default async function SecondStep() {
   if (!(await waitingAccount())) redirect('/overview');
   const { lang, t } = await locale();

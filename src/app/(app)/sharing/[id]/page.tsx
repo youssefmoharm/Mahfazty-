@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Leave } from '@/components/sharing';
@@ -9,8 +8,9 @@ import { sharedView } from '@/lib/family';
 import { CATEGORY } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { sharedRecords } from '@/server/family';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'عرض العيلة' };
+export const generateMetadata = titled(['عرض العيلة', 'Family view']);
 
 export default async function SharedPortfolio({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, book = await openBook(), { person, market, view, f } = book, { t } = f, r = isId(id) ? await sharedRecords(person, id) : null;

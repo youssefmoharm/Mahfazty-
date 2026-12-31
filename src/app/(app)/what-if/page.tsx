@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Empty } from '@/components/ui';
 import { WhatIf } from '@/components/what-if';
 import { partsOf } from '@/lib/what-if';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'ماذا لو؟' };
+export const generateMetadata = titled(['ماذا لو؟', 'What if?']);
 export default async function Imagine() {
   const { totals, portfolio, market, view, f: { t } } = await openBook(), parts = partsOf(totals, portfolio, market);
   return <><h1>{t(['ماذا لو؟', 'What if?'])}</h1><p className="s mb">{t(['حرّك الأسعار وشوف تأثيرها على صافي ثروتك. مفيش حاجة هنا بتتحفظ أو بتغيّر سجلاتك.', 'Move prices and see the effect on your net worth. Nothing here is saved or changes your records.'])}</p>

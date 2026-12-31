@@ -8,7 +8,9 @@ import type { Tx } from '@/lib/types';
 import { asPerson } from '@/server/db';
 import { loadRevisions } from '@/server/store/portfolio';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
+export const generateMetadata = titled(['المعاملة', 'Transaction']);
 export default async function TransactionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, { person, portfolio: p, totals, f, view } = await openBook(), { t } = f, x = p.transactions.find(y => y.id === id);
   if (!x) notFound();

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SettleReport } from '@/components/feedback';
@@ -6,8 +5,9 @@ import { Empty } from '@/components/ui';
 import { KINDS, type Report } from '@/lib/feedback';
 import { momentText, tr } from '@/lib/i18n';
 import { loadReports, requireOwner } from '@/server/feedback';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'بلاغات المستخدمين' };
+export const generateMetadata = titled(['بلاغات المستخدمين', 'Reports from users']);
 /** For the people who run Mahfazty. Everyone else is told the page does not exist. */
 export default async function Reports() {
   const me = await requireOwner();

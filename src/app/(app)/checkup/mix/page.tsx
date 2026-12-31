@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MixForm } from '@/components/checkup';
 import { Dot, Num } from '@/components/ui';
@@ -7,8 +6,9 @@ import { CATEGORY } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadCheckup } from '@/server/store/checkup';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'التوزيع اللي عايزه' };
+export const generateMetadata = titled(['التوزيع اللي عايزه', 'The split you want']);
 export default async function MixPage() {
   const { person, totals, view, today, f } = await openBook(), { t } = f, c = await asPerson(person.id, q => loadCheckup(q, person.id)), lines = mixLines(c, totals);
   return <><Link className="back" href="/checkup">{t(['كشف على فلوسك', 'Money check-up'])}</Link><h1>{t(['التوزيع اللي عايزه', 'The split you want'])}</h1><p className="s mb">{t(['أنت اللي بتختار النسب. إحنا بنحسب الفرق بس، ودي مش نصيحة استثمار.', 'You choose the shares. We only work out the difference, and this is not investment advice.'])}</p>

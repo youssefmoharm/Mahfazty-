@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Chart, type Point } from '@/components/chart';
@@ -13,8 +12,9 @@ import { whyPrice } from '@/lib/why';
 import { openBook } from '@/server/book';
 import { asJob } from '@/server/db';
 import { loadBefore, loadDays } from '@/server/store/market';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الأسواق' };
+export const generateMetadata = titled(['الأسواق', 'Markets']);
 
 export default async function MarketPage({ params, searchParams }: { params: Promise<{ symbol: string }>; searchParams: Promise<{ k?: string }> }) {
   const { symbol } = await params, { k } = await searchParams, { market, totals, f, view, today } = await openBook(), { t } = f;

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Chart, type Point } from '@/components/chart';
 import { CarForm, RenewCar } from '@/components/owned';
@@ -7,8 +6,9 @@ import { counted, dateText, type Pair } from '@/lib/i18n';
 import { D } from '@/lib/ledger';
 import { AHEAD, carDates, type CarDate } from '@/lib/schedule';
 import { openSchedule } from '@/server/schedule';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'العربية' };
+export const generateMetadata = titled(['العربية', 'Car']);
 const NAMES: Record<CarDate, Pair> = { licence: ['الرخصة', 'Licence'], insurance: ['التأمين', 'Insurance'], service: ['الصيانة', 'Service'] };
 export default async function Cars() {
   const { schedule, portfolio, totals, today, view, f } = await openSchedule(), { t } = f, known = new Set(schedule.cars!.map(c => c.assetId)), others = totals.holdings.filter(h => h.asset.category === 'other' && h.position.quantity.gt(0) && !known.has(h.asset.id)).map(h => ({ id: h.asset.id, name: h.asset.name }));

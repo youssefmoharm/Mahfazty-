@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation';
 import { VerifyForm } from '@/components/account-forms';
 import { locale } from '@/server/locale';
+import { titled } from '@/server/title';
+
+export const generateMetadata = titled(['أكّد إيميلك', 'Confirm your email']);
 export default async function Verify({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
   const { lang, t } = await locale(), { email } = await searchParams;
   if (typeof email !== 'string' || !email) redirect('/sign-in');

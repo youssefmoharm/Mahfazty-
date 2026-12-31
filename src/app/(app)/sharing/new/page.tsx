@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ShareForm } from '@/components/sharing';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
+export const generateMetadata = titled(['ادعي حد يشوف أصولك', 'Invite someone']);
 export default async function NewShare() {
   const { person, totals, view, today, f } = await openBook(), { t } = f, held = totals.holdings.filter(h => h.position.quantity.gt(0));
   if (!held.length) redirect('/sharing');

@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation';
 import { BeginForm } from '@/components/account-forms';
 import { profileOf, requireAccount } from '@/server/auth';
 import { locale } from '@/server/locale';
+import { titled } from '@/server/title';
+
+export const generateMetadata = titled(['نبدأ بيك', 'About you']);
 export default async function Start() {
   const account = await requireAccount(), { lang, t } = await locale();
   if (await profileOf(account.id)) redirect('/overview');

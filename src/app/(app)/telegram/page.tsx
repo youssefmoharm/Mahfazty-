@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ConnectTelegram, DisconnectTelegram, TurnOnBot } from '@/components/telegram';
 import { cairoDay, dateText, tr } from '@/lib/i18n';
 import { requirePerson } from '@/server/auth';
 import { isOwner } from '@/server/feedback';
 import { botName, canBot, isListening, loadLink } from '@/server/telegram';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'بوت تليجرام' };
+export const generateMetadata = titled(['بوت تليجرام', 'Telegram bot']);
 export default async function TelegramPage() {
   const { id, email, profile } = await requirePerson(), { lang } = profile, t = tr(lang), owner = isOwner(email), [bot, linked, listening] = await Promise.all([botName(), loadLink(id), canBot() ? isListening() : false]);
   return <><Link className="back" href="/tools">{t(['كل الأدوات', 'All tools'])}</Link><h1>{t(['بوت تليجرام', 'Telegram bot'])}</h1><p className="s mb">{t(['سجّل عملية أو اسأل عن ثروتك من الشات، من غير ما تفتح التطبيق.', 'Record an entry or ask about your wealth from a chat, without opening the app.'])}</p>

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FindButton } from '@/components/find';
 import { Often } from '@/components/often';
@@ -6,8 +5,9 @@ import { Icon } from '@/components/icons';
 import { tr } from '@/lib/i18n';
 import { SECTIONS, SETTINGS } from '@/lib/places';
 import { requirePerson } from '@/server/auth';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الأدوات' };
+export const generateMetadata = titled(['الأدوات', 'All tools']);
 /** The tools this device opens most, then every page folded under the same names as the menu, so the page stays one screen long. */
 export default async function Tools() {
   const { profile: { lang } } = await requirePerson(), t = tr(lang);

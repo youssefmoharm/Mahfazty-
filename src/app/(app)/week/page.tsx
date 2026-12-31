@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Gain, Num } from '@/components/ui';
 import { CATEGORY, dateText } from '@/lib/i18n';
 import { weekText } from '@/lib/week';
 import { openBook } from '@/server/book';
 import { weeksOf } from '@/server/week';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'ملخص الأسبوع' };
+export const generateMetadata = titled(['ملخص الأسبوع', 'Weekly summary']);
 export default async function WeekPage() {
   const book = await openBook(), { portfolio, totals, view, f } = book, { t } = f, list = weeksOf(book), [now, ...past] = list;
   return <><div className="hero"><div><h1>{t(['ملخص الأسبوع', 'Weekly summary'])}</h1><p className="s">{t(['إيه اللي اتغير في ثروتك، وليه. الأرقام من سجلك اليومي وأسعار كل يوم.', 'What changed in your wealth, and why. The figures come from your daily record and each day’s prices.'])}</p></div></div>

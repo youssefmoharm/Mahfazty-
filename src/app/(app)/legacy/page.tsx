@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegacyForm } from '@/components/legacy';
 import { CATEGORY } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadLegacy } from '@/server/store/legacy';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'ملف الورثة' };
+export const generateMetadata = titled(['ملف الورثة', 'Inheritance file']);
 export default async function LegacyPage() {
   const { person, totals, portfolio, view: { lang }, f: { t } } = await openBook(), saved = await asPerson(person.id, q => loadLegacy(q, person.id));
   const things = [...totals.holdings.map(h => ({ id: h.asset.id, name: h.asset.name, kind: t(CATEGORY[h.asset.category]) })), ...portfolio.liabilities.filter(l => totals.ledger.debts.get(l.id)?.balance.gt(0)).map(l => ({ id: l.id, name: l.name, kind: t(['عليك', 'You owe']) }))];

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { setLook, signOut } from '@/app/actions/account';
 import { DeleteForm, PasswordForm, SettingsForm } from '@/components/account-forms';
@@ -10,8 +9,9 @@ import { asPerson } from '@/server/db';
 import { lastBackup } from '@/server/store/backups';
 import { locale } from '@/server/locale';
 import { isOwner } from '@/server/feedback';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الإعدادات' };
+export const generateMetadata = titled(['الإعدادات', 'Settings']);
 const THEMES: [string, Pair][] = [['dark', ['داكن', 'Dark']], ['light', ['فاتح', 'Light']], ['system', ['زي الجهاز', 'Same as device']]];
 
 export default async function Settings() {
@@ -34,6 +34,7 @@ export default async function Settings() {
       <a className="line" href="/api/export" download><span className="tile"><Icon n="import" size={20} /></span><span><b>{t(['نزّل نسخة', 'Download a copy'])}</b><span className="s">{t(['كل اللي سجلته في ملف JSON، من غير الصور', 'Everything you recorded as a JSON file, without photos'])}</span></span></a>
       <details className="more"><summary>{t(['النسخ الاحتياطي التلقائي', 'Automatic backups'])}</summary><p className="s">{taken ? <>{t(['آخر نسخة: ', 'Last backup: '])}<bdi>{momentText(taken, p.lang)}</bdi>. </> : t(['أول نسخة لسه ما اتاخدتش. ', 'The first backup has not been taken yet. '])}{t(['بناخد نسخة مشفّرة من كل البيانات كل 6 ساعات، في مكان خاص بعيد عن قاعدة البيانات، وبتتمسح لوحدها بعد 60 يوم. صور الفواتير ليها نسخة مشفّرة لوحدها في نفس المكان.', 'An encrypted copy of all records is taken every 6 hours, kept in private storage away from the database, and deletes itself after 60 days. Each invoice photo has its own encrypted copy there.'])}{restored ? <> {t(['آخر مرة جربنا نرجّع نسخة كاملة ونجحت: ', 'Last successful test of restoring a full copy: '])}<bdi>{momentText(restored, p.lang)}</bdi>.</> : null}</p></details>
       <details className="more"><summary>{t(['إحصاء الاستخدام', 'Usage counts'])}</summary><p className="s">{t(['بنعدّ كل صفحة اتفتحت كام مرة وعلى كام جهاز، عشان نعرف نحسّن إيه. العدد مش مربوط بيك، ومفيهوش مبالغ ولا أسماء. ولو متصفحك طالب «عدم التتبع» مش بنعدّك.', 'We count how often each page is opened and on how many devices, to know what to improve. The count is not linked to you and holds no amounts or names. If your browser asks not to be tracked, you are not counted.'])}</p></details>
+      {go('/privacy', 'key', ['الخصوصية', 'Privacy'], ['بنحفظ إيه، وفين، ومين يقدر يشوفه', 'What we keep, where, and who can see it'])}
       <details className="more"><summary>{t(['اللي وافقت عليه', 'What you agreed to'])}</summary><p className="s">{p.consentText} ({dateText(cairoDay(new Date(p.consentAt)), p.lang)})</p></details></section>
     <section className="card list danger"><h2>{t(['المسح', 'Deleting'])}</h2>{portfolio.assets.length ? <div className="act"><ClearAssets lang={p.lang} assets={portfolio.assets.length} transactions={portfolio.transactions.filter(x => !x.liabilityId).length} days={snapshots.length} debts={portfolio.liabilities.length} /></div> : null}<DeleteForm lang={p.lang} /></section></div>
   </div></>;

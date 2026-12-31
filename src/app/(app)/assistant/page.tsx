@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
 import { AssistantPage } from '@/app/(app)/assistant/assistant-page';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'المساعد' };
+export const generateMetadata = titled(['المساعد', 'Assistant']);
 export default function NewChat() { return <AssistantPage chat={null} />; }

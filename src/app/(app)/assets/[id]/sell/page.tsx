@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Num } from '@/components/ui';
 import { SellGold } from '@/components/what-if';
 import { dateText, momentText, purityName } from '@/lib/i18n';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'لو بعته؟' };
+export const generateMetadata = titled(['لو بعته؟', 'If you sold it?']);
 export default async function Sell({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, { totals, view, f } = await openBook(), { t } = f, h = totals.holdings.find(x => x.asset.id === id);
   if (!h || h.asset.unit !== 'gram' || !h.position.quantity.gt(0)) notFound();

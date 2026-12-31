@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Empty, Num } from '@/components/ui';
 import { Why } from '@/components/why';
@@ -7,8 +6,9 @@ import { D, rateOf } from '@/lib/ledger';
 import { debtState } from '@/lib/schedule';
 import { whyOwed } from '@/lib/why';
 import { openSchedule } from '@/server/schedule';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الأقساط والديون' };
+export const generateMetadata = titled(['الأقساط والديون', 'Installments and debts']);
 export default async function Debts() {
   const { schedule, plans, totals, portfolio, balance, market, today, view, f } = await openSchedule(), { t } = f, circles = new Set(plans.circles.map(c => c.liabilityId));
   const list = portfolio.liabilities.filter(l => !circles.has(l.id) && balance(l.id).gt(0)).map(l => { const plan = schedule.debts.find(d => d.liabilityId === l.id); return { l, plan, s: plan ? debtState(plan, portfolio, balance(l.id), today) : null }; });

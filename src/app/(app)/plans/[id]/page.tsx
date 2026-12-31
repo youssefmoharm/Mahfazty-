@@ -9,7 +9,9 @@ import { addMonths } from '@/lib/savings';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadPlanners } from '@/server/store/planners';
+import { titled } from '@/server/title';
 
+export const generateMetadata = titled(['الخطة', 'Plan']);
 export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, { person, today, view, f } = await openBook(), { t } = f, p = (await asPerson(person.id, q => loadPlanners(q, person.id))).find(x => x.id === id); if (!p) notFound();
   const s = planState(p, today), n = s.planned.gt(0) ? Math.min(100, s.paid.div(s.planned).times(100).toNumber()) : 0, compared = p.items.filter(i => i.last !== null), next = p.kind === 'season' && p.dueOn ? season(addMonths(p.dueOn, 6)) : null;

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChallengeForm, DeleteChallenge, Weeks } from '@/components/challenges';
 import { Icon } from '@/components/icons';
@@ -8,8 +7,9 @@ import { dateText, weeksText } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadChallenges } from '@/server/store/challenges';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'تحديات التوفير' };
+export const generateMetadata = titled(['تحديات التوفير', 'Savings challenges']);
 export default async function Challenges() {
   const { person, view, today, f } = await openBook(), { t } = f, list = await asPerson(person.id, q => loadChallenges(q, person.id));
   return <><h1>{t(['تحديات التوفير', 'Savings challenges'])}</h1><p className="s mb">{t(['مبلغ صغير كل أسبوع، وعلّم عليه. المهم ما تقطعش.', 'A small amount every week, ticked off. The point is not to break the streak.'])}</p>
