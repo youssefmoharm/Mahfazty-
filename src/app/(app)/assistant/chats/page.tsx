@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Sure } from '@/components/assistant';
 import { Empty } from '@/components/ui';
 import { dateText, tr } from '@/lib/i18n';
 import { requirePerson } from '@/server/auth';
 import { loadChats } from '@/server/chat';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'محادثاتك' };
+export const generateMetadata = titled(['محادثاتك', 'Your conversations']);
 export default async function Chats() {
   const { id, profile: { lang } } = await requirePerson(), t = tr(lang), list = await loadChats(id);
   return <><Link className="back" href="/assistant">{t(['المساعد', 'Assistant'])}</Link><h1 className="mb">{t(['محادثاتك', 'Your conversations'])}</h1>

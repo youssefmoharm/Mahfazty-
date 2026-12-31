@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CheckupForm } from '@/components/checkup';
 import { Dot, Num } from '@/components/ui';
@@ -8,8 +7,9 @@ import { D } from '@/lib/ledger';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadCheckup } from '@/server/store/checkup';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'كشف على فلوسك' };
+export const generateMetadata = titled(['كشف على فلوسك', 'Money check-up']);
 export default async function CheckupPage() {
   const { person, totals, view, today, f } = await openBook(), { t } = f, c = await asPerson(person.id, q => loadCheckup(q, person.id)), e = fund(c, totals), s = score(c, totals, f), lines = mixLines(c, totals), off = lines.filter(l => l.off);
   const about = (x: D) => { const n = x.toDecimalPlaces(1); return n.isInteger() && n.gt(0) && n.lte(1000) ? monthsText(n.toNumber()) : [`${f.price(n)} شهر`, `${f.price(n)} months`] as Pair; };

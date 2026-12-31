@@ -118,6 +118,11 @@ const left = (await main(page)).replace(NAMES, '').match(/.*[\u0600-\u06ff].*/g)
     await p.goto('/settings'); await p.locator('summary', { hasText: 'كلمة السر' }).click(); await p.fill('#current', 'wrong wrong wrong'); await p.fill('#next', 'a third long phrase'); await p.getByRole('button', { name: 'غيّر كلمة السر' }).click(); await p.locator('.err').waitFor();
     await p.fill('#current', 'another long phrase'); await p.fill('#next', 'a third long phrase'); await p.getByRole('button', { name: 'غيّر كلمة السر' }).click(); await p.locator('.good').waitFor();
   });
+  await step('when the database is out of reach, a page says so in both languages instead of a bare error', async () => {
+    await owner.query('alter schema app rename to away');
+    try { const p = await b.context.newPage(); assert.equal((await p.goto('/overview')).status(), 500); await p.locator('h1', { hasText: 'محفظتى مش بتفتح' }).waitFor(); assert.ok((await p.innerText('main')).includes('Your records are unchanged')); await p.close(); }
+    finally { await owner.query('alter schema away rename to app'); }
+  });
   await step('deleting an account removes that person’s records and nobody else’s', async () => {
     const p = b.page; await p.goto('/settings'); await p.getByText('امسح حسابي وكل بياناتي').click(); await p.fill('#password', 'wrong wrong wrong'); await p.getByRole('button', { name: 'امسح كل حاجة' }).click(); await p.locator('.err').waitFor();
     await p.fill('#password', 'a third long phrase'); await p.getByRole('button', { name: 'امسح كل حاجة' }).click(); await p.waitForURL('**/goodbye'); await p.goto('/overview'); assert.match(p.url(), /sign-in/);

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ClearAssets } from '@/components/buttons';
 import { Filters } from '@/components/filters';
@@ -11,8 +10,9 @@ import { D, rateOf, value } from '@/lib/ledger';
 import { CATEGORIES, type Category } from '@/lib/types';
 import { whyAssets, whyDebts } from '@/lib/why';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الأصول' };
+export const generateMetadata = titled(['الأصول', 'Assets']);
 
 export default async function Assets({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const book = await openBook(), { portfolio, plans, totals, f, view, today, market } = book, { t } = f, facts = { totals, portfolio, market, f }, q = await searchParams, one = (k: string) => (typeof q[k] === 'string' ? q[k] : '');

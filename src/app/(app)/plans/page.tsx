@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/icons';
 import { Num } from '@/components/ui';
@@ -7,8 +6,9 @@ import { planState, type PlanKind } from '@/lib/plans';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadPlanners } from '@/server/store/planners';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'خطط المناسبات' };
+export const generateMetadata = titled(['خطط المناسبات', 'Wedding, school and Eid plans']);
 const NEW: [PlanKind, IconName, Pair, Pair][] = [
   ['wedding', 'gift', ['فرح وجهاز', 'Wedding and gehaz'], ['التكاليف، ومين بيدفع إيه، وفاضل تحوّش كام', 'The costs, who pays what, and what is left to save']],
   ['school', 'school', ['مصاريف مدارس', 'School fees'], ['الترمات الجاية، وتحط كام على جنب كل شهر', 'The coming terms, and what to put aside each month']],

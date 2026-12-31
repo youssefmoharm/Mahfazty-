@@ -6,6 +6,9 @@ import { CATEGORY } from '@/lib/i18n';
 import { CATEGORIES } from '@/lib/types';
 import { locale } from '@/server/locale';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
+
+export const generateMetadata = titled(['أضف أصل', 'Add an asset']);
 export default async function AddAsset({ params, searchParams }: { params: Promise<{ category: string }>; searchParams: Promise<{ kind?: string }> }) {
   const { category: c } = await params, category = CATEGORIES.find(k => k === c);
   if (!category) notFound();

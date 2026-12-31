@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PricesForm, type PriceRow } from '@/components/prices-form';
 import { Empty } from '@/components/ui';
@@ -6,8 +5,9 @@ import { TYPED_DAYS, VALUED_DAYS, daysSince } from '@/lib/alerts';
 import { CATEGORY, CURRENCY, priceName } from '@/lib/i18n';
 import { isPound, type Valued } from '@/lib/ledger';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'حدّث أسعارك' };
+export const generateMetadata = titled(['حدّث أسعارك', 'Update your prices']);
 const ORDER = ['stocks', 'funds', 'gold', 'silver', 'cash', 'other', 'real_estate'];
 export default async function Prices() {
   const { totals, view, today, f } = await openBook(), { t } = f;

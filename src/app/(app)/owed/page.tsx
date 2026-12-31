@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { OwedForm } from '@/components/owned';
 import { Num } from '@/components/ui';
 import { CURRENCY, dateText } from '@/lib/i18n';
 import { D } from '@/lib/ledger';
 import { openSchedule } from '@/server/schedule';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'فلوس ليك عند حد' };
+export const generateMetadata = titled(['فلوس ليك عند حد', 'Money owed to you']);
 export default async function OwedPage() {
   const { schedule, portfolio, totals, today, view, f } = await openSchedule(), { t } = f, due = new Map(schedule.owed!.map(o => [o.assetId, o.dueOn])), all = portfolio.assets.filter(a => a.category === 'lent').map(a => ({ a, left: totals.ledger.positions.get(a.id)!.quantity, on: due.get(a.id) ?? null }));
   const open = all.filter(x => x.left.gt(0)).sort((x, y) => (x.on ?? '9999').localeCompare(y.on ?? '9999')), done = all.filter(x => !x.left.gt(0)), sum = totals.byCategory.get('lent') ?? new D(0);

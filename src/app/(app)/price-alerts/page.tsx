@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DeletePriceAlert, PriceAlertForm } from '@/components/price-alert-form';
 import { Sources } from '@/components/sources';
@@ -8,8 +7,9 @@ import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { canMail } from '@/server/mail';
 import { loadPriceAlerts } from '@/server/store/price-alerts';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'تنبيهات الأسعار' };
+export const generateMetadata = titled(['تنبيهات الأسعار', 'Price alerts']);
 
 export default async function PriceAlerts() {
   const book = await openBook(), { person, market, view, today, f } = book, { t } = f, list = await asPerson(person.id, q => loadPriceAlerts(q, person.id));

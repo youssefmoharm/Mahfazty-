@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LESSONS } from '@/lib/learn';
 import { tr } from '@/lib/i18n';
 import { requirePerson } from '@/server/auth';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'اتعلّم' };
+export const generateMetadata = titled(['اتعلّم', 'Learn']);
 export default async function LessonPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params, l = LESSONS.find(x => x.slug === slug), t = tr((await requirePerson()).profile.lang); if (!l) notFound();
   const next = LESSONS[(LESSONS.indexOf(l) + 1) % LESSONS.length]!;

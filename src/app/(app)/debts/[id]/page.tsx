@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DebtPlanForm, EarlyPay } from '@/components/schedule';
@@ -8,8 +7,9 @@ import { CURRENCY, dateText } from '@/lib/i18n';
 import { debtState, recordDebt } from '@/lib/schedule';
 import { whyOwed } from '@/lib/why';
 import { openSchedule } from '@/server/schedule';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الأقساط والديون' };
+export const generateMetadata = titled(['الأقساط والديون', 'Installments and debts']);
 export default async function Debt({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, { schedule, plans, portfolio, totals, market, balance, today, view, f } = await openSchedule(), { t } = f, l = portfolio.liabilities.find(x => x.id === id), circle = plans.circles.find(c => c.liabilityId === id);
   if (!l || circle) notFound();

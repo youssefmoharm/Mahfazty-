@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { UndoImport } from '@/components/buttons';
 import { ImportFile } from '@/components/import';
@@ -6,8 +5,9 @@ import { cairoDay, dateText } from '@/lib/i18n';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { recentImports } from '@/server/store/imports';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'استيراد من ملف' };
+export const generateMetadata = titled(['استيراد من ملف', 'Import from a file']);
 export default async function Import() {
   const { person, portfolio, market, view, today, totals, f: { t } } = await openBook(), here = new Set(portfolio.assets.map(a => a.id));
   const past = (await asPerson(person.id, recentImports)).map(r => ({ id: r.id, date: cairoDay(r.at), assets: r.assets.filter(a => here.has(a)) })).filter(r => r.assets.length);

@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { CertificateForm, CircleForm } from '@/components/savings-forms';
 import { certificateState } from '@/lib/savings';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
+export const generateMetadata = titled(['عدّل الأصل', 'Edit the asset']);
 export default async function EditPlan({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, { plans, portfolio, view, today, f: { t } } = await openBook(), c = plans.certificates.find(x => x.assetId === id), g = plans.circles.find(x => x.assetId === id);
   if (!c && !g) notFound();

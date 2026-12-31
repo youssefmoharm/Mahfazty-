@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Accept, CopyLink, StopShare } from '@/components/sharing';
 import { cairoDay, dateText } from '@/lib/i18n';
@@ -6,8 +5,9 @@ import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadShares } from '@/server/store/shares';
 import { myInvitations } from '@/server/family';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'عرض العيلة' };
+export const generateMetadata = titled(['عرض العيلة', 'Family view']);
 const SITE = process.env.SITE_URL ?? 'https://mymahfazty.vercel.app';
 
 export default async function Sharing() {

@@ -15,7 +15,9 @@ import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { photosOf } from '@/server/store/photos';
 import { openHistory } from '@/server/history';
+import { titled } from '@/server/title';
 
+export const generateMetadata = titled(['الأصل', 'Asset']);
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, book = await openBook(), { portfolio, market, totals, f, view, today } = book, { t } = f, asset = portfolio.assets.find(x => x.id === id);
   if (asset?.category === 'lent') redirect(`/owed/${id}`);

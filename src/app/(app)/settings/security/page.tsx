@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { encode } from 'uqr';
 import { CodesOnce, ManageTwoStep, SetupForm, SignOutDevice } from '@/components/security';
@@ -7,8 +6,9 @@ import { setupLink } from '@/lib/two-step';
 import { requirePerson } from '@/server/auth';
 import { devicesOf } from '@/server/devices';
 import { canProtect, factorOf, startSetup } from '@/server/two-step';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'أمان الحساب' };
+export const generateMetadata = titled(['أمان الحساب', 'Account security']);
 
 function Picture({ text, label }: { text: string; label: string }) {
   const { data, size } = encode(text, { border: 3 });

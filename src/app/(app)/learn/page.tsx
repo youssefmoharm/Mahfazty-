@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { LESSONS } from '@/lib/learn';
 import { tr } from '@/lib/i18n';
 import { requirePerson } from '@/server/auth';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'اتعلّم' };
+export const generateMetadata = titled(['اتعلّم', 'Learn']);
 export default async function Learn() {
   const t = tr((await requirePerson()).profile.lang);
   return <><Link className="back" href="/tools">{t(['كل الأدوات', 'All tools'])}</Link><h1>{t(['اتعلّم', 'Learn'])}</h1><p className="s mb">{t(['شرح قصير بالعامية، من غير كلام بنوك.', 'Short, plain explanations, without bank language.'])}</p>

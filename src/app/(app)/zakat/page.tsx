@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { saveZakat } from '@/app/actions/tools';
 import { Sources } from '@/components/sources';
@@ -8,8 +7,9 @@ import { SOURCES, rateOfYear, zakat } from '@/lib/zakat';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadZakat } from '@/server/store/zakat';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'الزكاة' };
+export const generateMetadata = titled(['الزكاة', 'Zakat']);
 
 export default async function ZakatPage() {
   const book = await openBook(), { person, portfolio, totals, market, f, view, today } = book, { t } = f, r = await asPerson(person.id, q => loadZakat(q, person.id));

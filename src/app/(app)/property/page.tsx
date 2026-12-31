@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LeaseForm } from '@/components/schedule';
 import { Empty, Num } from '@/components/ui';
@@ -7,8 +6,9 @@ import { D } from '@/lib/ledger';
 import { propertyState } from '@/lib/property';
 import { recordRent } from '@/lib/schedule';
 import { openSchedule } from '@/server/schedule';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'إيراد العقارات' };
+export const generateMetadata = titled(['إيراد العقارات', 'Property income']);
 export default async function Property() {
   const { schedule, portfolio, totals, today, view, f } = await openSchedule(), { t } = f, list = totals.holdings.filter(h => h.asset.category === 'real_estate' && h.position.quantity.gt(0)).map(h => { const lease = schedule.leases.find(l => l.assetId === h.asset.id); return { h, lease, s: propertyState(h, portfolio, lease, today) }; }), net = list.reduce((s, x) => s.plus(x.s.net), new D(0));
   const pc = (x: D) => <Num>{x.lt(0) ? '−' : ''}{f.percent(x.abs())}</Num>;

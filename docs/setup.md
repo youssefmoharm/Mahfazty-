@@ -88,6 +88,11 @@ The button at the top of every page sends a kind, a message, the page's path wit
 along only when they ask for an answer. Set `OWNER_EMAILS` to read reports at `/feedback`; for anyone else that page does not exist. With the
 Gmail settings below, a new report is emailed to those addresses too.
 
+## Privacy page
+
+`/privacy` says what the app keeps, where, and who it is sent to. The text is in `src/lib/privacy.ts` and must change with the code. Set
+`CONTACT_EMAIL` to show an address there for questions and requests; until then the page leaves it out.
+
 ## Price alerts by email
 
 Alerts always show in the app. To email them too, for free and without a domain, set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (a Google

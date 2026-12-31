@@ -4,7 +4,9 @@ import { D } from '@/lib/ledger';
 import { openBook } from '@/server/book';
 import { asPerson } from '@/server/db';
 import { loadCheckup } from '@/server/store/checkup';
+import { titled } from '@/server/title';
 
+export const generateMetadata = titled(['هدف جديد', 'New goal']);
 export default async function NewGoal({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const q = await searchParams, { person, totals, view, today, f } = await openBook(), { t } = f, text = (k: string) => (typeof q[k] === 'string' ? q[k] : '');
   // The check-up and the purchase planner fill in what they know. The person still chooses and saves.

@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ReminderButtons, ReminderForm } from '@/components/schedule';
 import { Num } from '@/components/ui';
@@ -7,8 +6,9 @@ import { D, rateOf } from '@/lib/ledger';
 import { addMonths } from '@/lib/savings';
 import type { Event } from '@/lib/schedule';
 import { openSchedule } from '@/server/schedule';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'تقويم الفلوس' };
+export const generateMetadata = titled(['تقويم الفلوس', 'Money calendar']);
 const SPANS = [1, 3, 12];
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ months?: string }> }) {
   const { until, today, market, view, f } = await openSchedule(), { t } = f, asked = Number((await searchParams).months), span = SPANS.includes(asked) ? asked : 3, list = until(addMonths(today, span)), late = list.filter(e => e.late), ahead = list.filter(e => !e.late), months = [...new Set(ahead.map(e => e.date.slice(0, 7)))];

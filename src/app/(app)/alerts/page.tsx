@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import { AlertList } from '@/components/alert-list';
 import { Empty } from '@/components/ui';
 import { HEAVY, TYPED_DAYS, VALUED_DAYS } from '@/lib/alerts';
 import { openAlerts } from '@/server/alerts';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'التنبيهات' };
+export const generateMetadata = titled(['التنبيهات', 'Alerts']);
 
 export default async function Alerts() {
   const { f: { t } } = await openBook(), list = await openAlerts();

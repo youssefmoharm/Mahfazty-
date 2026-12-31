@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Suspense } from 'react';
@@ -33,10 +32,11 @@ import { loadCheckup } from '@/server/store/checkup';
 import { loadGoals } from '@/server/store/goals';
 import { openSchedule } from '@/server/schedule';
 import { weeksOf } from '@/server/week';
+import { titled } from '@/server/title';
 
 // Needed once in a lifetime, so nobody downloads it after their first asset.
 const Guide = dynamic(() => import('@/components/guide').then(m => m.Guide));
-export const metadata: Metadata = { title: 'نظرة عامة' };
+export const generateMetadata = titled(['نظرة عامة', 'Overview']);
 
 export default async function Overview({ searchParams }: { searchParams: Promise<{ first?: string }> }) {
   const [book, [checkup, goals]] = await Promise.all([openBook(), requirePerson().then(p => asPerson(p.id, async q => [await loadCheckup(q, p.id), await loadGoals(q, p.id)] as const))]), { comfort } = await locale(), { person, portfolio, snapshots, totals, f, view, today, market } = book, { t } = f;

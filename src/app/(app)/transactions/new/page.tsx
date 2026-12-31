@@ -4,6 +4,9 @@ import type { Values } from '@/lib/entry';
 import { TX_TYPES } from '@/lib/types';
 import { locale } from '@/server/locale';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
+
+export const generateMetadata = titled(['سجّل معاملة', 'Record a transaction']);
 export default async function NewTransaction({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const q = await searchParams, { portfolio, market, view, today, f: { t } } = await openBook(), asset = portfolio.assets.find(a => a.id === q.asset), debt = portfolio.liabilities.find(l => l.id === q.debt), type = TX_TYPES.find(k => k === q.type && k !== 'open');
   // Links from the calendar and the savings, debt and property pages fill in what is known. The person still checks it and saves.

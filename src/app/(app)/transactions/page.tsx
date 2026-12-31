@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Filters } from '@/components/filters';
 import { Empty, Num, TxRow, newest } from '@/components/ui';
 import { TYPE, monthText } from '@/lib/i18n';
 import { TX_TYPES } from '@/lib/types';
 import { openBook } from '@/server/book';
+import { titled } from '@/server/title';
 
-export const metadata: Metadata = { title: 'المعاملات' };
+export const generateMetadata = titled(['المعاملات', 'Transactions']);
 const PAGE = 100;
 
 export default async function Transactions({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
