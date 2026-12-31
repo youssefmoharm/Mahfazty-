@@ -25,7 +25,7 @@ import '../app.css';
 export const metadata: Metadata = { title: { default: 'محفظتى', template: '%s | محفظتى' }, icons: { icon: '/brand/app-icon-dark.svg' }, robots: { index: false } };
 // Every page here belongs to one signed-in person, so nothing is built ahead of time.
 export const dynamic = 'force-dynamic';
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const generateViewport = async (): Promise<Viewport> => { const { profile: { theme } } = await requirePerson(), light = '#FDF8F3', dark = '#081313'; return { width: 'device-width', initialScale: 1, themeColor: theme === 'light' ? light : theme === 'system' ? [{ media: '(prefers-color-scheme: light)', color: light }, { media: '(prefers-color-scheme: dark)', color: dark }] : dark }; };
 
 /** Counted after the page has started to show. A failure here belongs to the page, which explains it; the menu still works. */
 const Bell = async ({ lang }: { lang: Lang }) => <TopLinks lang={lang} alerts={await openAlerts().then(a => a.length, () => 0)} />;

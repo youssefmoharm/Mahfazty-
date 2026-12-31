@@ -61,7 +61,7 @@ export function CertificateForm({ accounts, view, today, editing, principal }: {
       <Line t={t} k={['العائد كله لحد ما تخلص', 'Total interest to the end']}><Num>{f.own(due.reduce((s, d) => s.plus(d.amount), new D(0)))}</Num> {money}</Line>
       <Line t={t} k={['هتخلص يوم', 'Matures on']}>{dateText(terms.endsOn, lang)}</Line></dl> : <p className="s">{t(['اكتب البيانات، وهتشوف العائد هنا قبل ما تحفظ.', 'Fill this in to see the interest here before you save.'])}</p>}</div>
     <Bad errors={errors} />
-    <div className="act"><button className="btn p" disabled={pending}>{t(pending ? ['بيتحفظ…', 'Saving…'] : editing ? ['احفظ التعديل', 'Save changes'] : ['أضف الشهادة', 'Add certificate'])}</button><Link className="btn" href={editing ? `/assets/${editing.assetId}` : '/assets'}>{t(['إلغاء', 'Cancel'])}</Link></div>
+    <div className="act"><button className="btn p" disabled={pending} aria-busy={pending}>{t(pending ? ['بيتحفظ…', 'Saving…'] : editing ? ['احفظ التعديل', 'Save changes'] : ['أضف الشهادة', 'Add certificate'])}</button><Link className="btn" href={editing ? `/assets/${editing.assetId}` : '/assets'}>{t(['إلغاء', 'Cancel'])}</Link></div>
   </form>;
 }
 
@@ -82,7 +82,7 @@ export function CircleForm({ view, today, editing }: { view: View; today: string
       {/^\d{4}-\d\d-\d\d$/.test(v.startsOn ?? '') && turn >= 1 && turn <= members ? <><Line t={t} k={['يوم', 'On']}>{dateText(payDay({ startsOn: v.startsOn!, every }, turn), lang)}</Line><Line t={t} k={['آخر قسط يوم', 'Last payment on']}>{dateText(payDay({ startsOn: v.startsOn!, every }, members), lang)}</Line></> : null}</dl>
       : <p className="s">{t(['اللي بتدفعه قبل دورك بيتحسب فلوس ليك، واللي فاضل بعد ما تقبض بيتحسب عليك.', 'What you pay before your turn counts as money owed to you. What is left after it counts as money you owe.'])}</p>}</div>
     <Bad errors={errors} />
-    <div className="act"><button className="btn p" disabled={pending}>{t(pending ? ['بيتحفظ…', 'Saving…'] : editing ? ['احفظ التعديل', 'Save changes'] : ['أضف الجمعية', 'Add circle'])}</button><Link className="btn" href={editing ? `/assets/${editing.assetId}` : '/assets'}>{t(['إلغاء', 'Cancel'])}</Link></div>
+    <div className="act"><button className="btn p" disabled={pending} aria-busy={pending}>{t(pending ? ['بيتحفظ…', 'Saving…'] : editing ? ['احفظ التعديل', 'Save changes'] : ['أضف الجمعية', 'Add circle'])}</button><Link className="btn" href={editing ? `/assets/${editing.assetId}` : '/assets'}>{t(['إلغاء', 'Cancel'])}</Link></div>
   </form>;
 }
 
@@ -92,6 +92,6 @@ export function CircleStep({ kind, id, paid, accounts, lang, today, main }: { ki
   if (!open) return <button className={`btn${main ? ' p' : ''}`} onClick={() => setOpen(true)}>{name}</button>;
   return <form className="full" noValidate onSubmit={e => { e.preventDefault(); send(() => moveCircle(kind, id, ids, v.date, v.accountId, paid), () => { setOpen(false); renew({ a: crypto.randomUUID(), b: crypto.randomUUID() }); router.refresh(); }); }}>
     <div className="fields two"><Input k="date" kit={kit} kind="date" label={['التاريخ', 'Date']} /><Select k="accountId" kit={kit} label={kind === 'pay' ? ['دفعت من', 'Paid from'] : ['الفلوس نزلت على', 'Money went into']} options={[...accounts.map((a): [string, string] => [a.id, a.name]), ['', t(kind === 'pay' ? ['فلوس من برّه محفظتي', 'Money from outside'] : ['برّه محفظتي', 'Outside my portfolio'])]]} /></div>
-    <div className="gap"><Bad errors={errors} /></div><div className="act"><button className="btn p" disabled={pending}>{pending ? t(['بيتحفظ…', 'Saving…']) : name}</button><button type="button" className="btn" onClick={() => setOpen(false)}>{t(['إلغاء', 'Cancel'])}</button></div>
+    <div className="gap"><Bad errors={errors} /></div><div className="act"><button className="btn p" disabled={pending} aria-busy={pending}>{pending ? t(['بيتحفظ…', 'Saving…']) : name}</button><button type="button" className="btn" onClick={() => setOpen(false)}>{t(['إلغاء', 'Cancel'])}</button></div>
   </form>;
 }

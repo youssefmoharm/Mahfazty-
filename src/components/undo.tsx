@@ -26,5 +26,5 @@ export function Undo({ lang }: { lang: Lang }) {
     if (mine === seen.current) { setNow(null); setNote(said); setBusy(false); hold(false); }
   };
   return <div role="status" className="undoplace">{now || note ? <div className="undo" onPointerEnter={() => hold(true)} onPointerLeave={() => hold(false)} onFocus={() => hold(true)} onBlur={() => hold(false)}><span>{now ? now.text : note}</span>
-    {now ? <button type="button" className="undobtn" disabled={busy} onClick={back}>{t(['تراجع', 'Undo'])}</button> : null}<button type="button" className="iconbtn" aria-label={t(['اقفل', 'Close'])} onClick={() => { setNow(null); setNote(''); }}><Icon n="close" size={18} /></button></div> : null}</div>;
+    {now ? <button type="button" className="undobtn" disabled={busy} aria-busy={busy} onClick={back}>{t(['تراجع', 'Undo'])}</button> : null}<button type="button" className="iconbtn" aria-label={t(['اقفل', 'Close'])} onClick={() => { setNow(null); setNote(''); }}><Icon n="close" size={18} /></button></div> : null}</div>;
 }

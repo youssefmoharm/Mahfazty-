@@ -64,6 +64,6 @@ export function Guide({ market, portfolio, view, today, keep }: { market: Market
           {why.prices.map(x => <p className="s" key={x.name}>{x.name}: <bdi>{x.price}</bdi>{t(['، من ', ', from '])}<bdi>{x.source}</bdi>{t(['، ', ', '])}<bdi>{x.when}</bdi></p>)}</div>
         <p className="s">{keep ? t(['دي تجربة: الأصل هيظهر في الصفحة دي بس، ومش هيتحفظ عندنا.', 'This is a demo: the asset appears on this page only and is not stored.']) : t(['تقدر تعدّله أو تمسحه في أي وقت.', 'You can change or delete it at any time.'])}</p>
         {errors.form ? <p className="err" role="alert">{errors.form}</p> : null}
-        <div className="act gap"><button type="button" className="btn p" disabled={pending} onClick={save}>{pending ? t(['بيحفظ…', 'Saving…']) : keep ? t(['ضيفه للتجربة', 'Add it to the demo']) : t(['احفظ وشوف ثروتي', 'Save and see my wealth'])}</button><button type="button" className="btn" disabled={pending} onClick={() => go(1)}>{t(['عدّل', 'Change'])}</button></div></> : null}
+        <div className="act gap"><button type="button" className="btn p" disabled={pending} aria-busy={pending} onClick={save}>{pending ? t(['بيحفظ…', 'Saving…']) : keep ? t(['ضيفه للتجربة', 'Add it to the demo']) : t(['احفظ وشوف ثروتي', 'Save and see my wealth'])}</button><button type="button" className="btn" disabled={pending} aria-busy={pending} onClick={() => go(1)}>{t(['عدّل', 'Change'])}</button></div></> : null}
   </section>;
 }

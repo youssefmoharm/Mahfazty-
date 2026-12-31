@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // Kept out of search engines during the private test.
   robots: { index: false },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#FDF8F3' };
 
 const Shapes = () => <svg className="shapes" viewBox="0 0 1536 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs><linearGradient id="sand" x1="0" y1="1" x2="1" y2="0"><stop stopColor="var(--sand)" /><stop offset="1" stopColor="var(--sand)" stopOpacity=".25" /></linearGradient><linearGradient id="sage" x1=".7" y1="0" x2=".2" y2="1"><stop stopColor="var(--sage)" /><stop offset="1" stopColor="var(--sage)" stopOpacity="0" /></linearGradient></defs><path d="M225 0H475L0 462V230Z" fill="url(#sand)" /><path d="M0 275C60 235 150 245 192 275L0 462Z" fill="url(#sand)" /><path d="M1536 0H1378C1330 25 1303 70 1303 130V330L1536 105Z" fill="url(#sage)" /><path d="M1536 170C1500 172 1470 190 1445 215L1270 400L1310 445L1536 360Z" fill="url(#sand)" /></svg>;
 

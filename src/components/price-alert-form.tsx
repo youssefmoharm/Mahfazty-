@@ -14,9 +14,9 @@ export function PriceAlertForm({ lang, today, now, mail }: { lang: Lang; today: 
     <div className="fields two"><Select k="what" kit={kit} label={['سعر إيه؟', 'Which price?']} options={FOLLOW.filter(x => now[x.k]).map(x => [x.k, t(x.name)])} />
       <Input k="price" kit={kit} label={v.what?.includes('-') ? ['بلّغني لما الجرام يوصل (بالجنيه)', 'Tell me when a gram reaches (pounds)'] : ['بلّغني لما يوصل (بالجنيه)', 'Tell me when it reaches (pounds)']} hint={current ? t([`السعر دلوقتي ${pounds(current)}`, `Now ${pounds(current)}`]) : undefined} /></div>
     {mail ? <label className="agree"><input type="checkbox" checked={byMail} onChange={e => setByMail(e.target.checked)} /><span>{t(['ابعتولي إيميل كمان على ', 'Email me too, at '])}<bdi>{mail}</bdi></span></label> : null}
-    <Bad errors={errors} /><div className="act"><button className="btn p" disabled={pending}>{t(['أضف التنبيه', 'Add the alert'])}</button></div></form>;
+    <Bad errors={errors} /><div className="act"><button className="btn p" disabled={pending} aria-busy={pending}>{t(['أضف التنبيه', 'Add the alert'])}</button></div></form>;
 }
 export function DeletePriceAlert({ id, lang, name }: { id: string; lang: Lang; name: string }) {
   const t = tr(lang), a = useAction(lang);
-  return <><button className="btn t" disabled={a.pending} aria-label={t([`امسح تنبيه ${name}`, `Delete the ${name} alert`])} onClick={() => a.run(() => deletePriceAlert(id))}>{t(['امسح', 'Delete'])}</button><Problem text={a.error} /></>;
+  return <><button className="btn t" disabled={a.pending} aria-busy={a.pending} aria-label={t([`امسح تنبيه ${name}`, `Delete the ${name} alert`])} onClick={() => a.run(() => deletePriceAlert(id))}>{t(['امسح', 'Delete'])}</button><Problem text={a.error} /></>;
 }

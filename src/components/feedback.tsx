@@ -20,10 +20,10 @@ export function Feedback({ lang }: { lang: Lang }) {
           <div className="f"><label htmlFor="feedback-text">{kind === 'idea' ? t(['اقتراحك', 'Your idea']) : t(['إيه اللي حصل، وكنت مستني إيه؟', 'What happened, and what did you expect?'])}</label><textarea id="feedback-text" rows={5} maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} aria-describedby="feedback-what" />
             <span className="s" id="feedback-what">{t(['هيتبعت مع كلامك اسم الصفحة ونوع جهازك بس. أرقامك مش بتتبعت إلا لو كتبتها هنا.', 'Only the page’s name and your kind of device go with it. Your figures are not sent unless you type them here.'])}</span></div>
           <label className="agree"><input type="checkbox" checked={reply} onChange={e => setReply(e.target.checked)} /><span>{t(['عايز رد على إيميلي', 'I would like an answer by email'])}</span></label><Problem text={a.error} />
-          <div className="act"><button type="button" className="btn p" disabled={a.pending} onClick={() => a.run(() => sendFeedback({ kind, message, page: path, reply }), () => { setSent(true); setMessage(''); })}>{a.pending ? t(['بيتبعت…', 'Sending…']) : t(['ابعت', 'Send'])}</button></div></div>}
+          <div className="act"><button type="button" className="btn p" disabled={a.pending} aria-busy={a.pending} onClick={() => a.run(() => sendFeedback({ kind, message, page: path, reply }), () => { setSent(true); setMessage(''); })}>{a.pending ? t(['بيتبعت…', 'Sending…']) : t(['ابعت', 'Send'])}</button></div></div>}
     </dialog> : null}</>;
 }
 export function SettleReport({ id, done, lang }: { id: string; done: boolean; lang: Lang }) {
   const t = tr(lang), a = useAction(lang);
-  return <><button type="button" className="btn t" disabled={a.pending} onClick={() => a.run(() => settleReport(id, !done))}>{done ? t(['افتحه تاني', 'Reopen']) : t(['خلص', 'Done'])}</button><Problem text={a.error} /></>;
+  return <><button type="button" className="btn t" disabled={a.pending} aria-busy={a.pending} onClick={() => a.run(() => settleReport(id, !done))}>{done ? t(['افتحه تاني', 'Reopen']) : t(['خلص', 'Done'])}</button><Problem text={a.error} /></>;
 }

@@ -10,6 +10,7 @@ import { startAuth } from './auth-server.mjs';
 import journeys from './journeys.mjs';
 import growing from './growing.mjs';
 import newer from './newer.mjs';
+import sizes from './sizes.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const APP = 54331, AUTH = 54332, DB = `e2e_${Date.now()}`, at = role => `postgres://${role}@127.0.0.1:${process.env.PGPORT_LOCAL ?? 54329}/${DB}`, site = `http://localhost:${APP}`, shots = process.env.SHOTS;
@@ -43,7 +44,7 @@ const ai = createServer(async (q, r) => {
 }).listen(AI);
 // Stands in for Telegram: keeps what the bot was told to do.
 const told = [], TELEGRAM = 54335, telegram = createServer(async (q, r) => { const parts = []; for await (const c of q) parts.push(c); const method = q.url.split('/').at(-1), body = JSON.parse(Buffer.concat(parts).toString() || '{}'); told.push({ method, ...body }); const hook = told.findLast(x => x.method === 'setWebhook')?.url ?? ''; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: true, result: method === 'getMe' ? { username: 'mahfazty_test_bot' } : method === 'getWebhookInfo' ? { url: hook } : true })); }).listen(TELEGRAM);
-const env = { ...process.env, TELEGRAM_API_URL: `http://localhost:${TELEGRAM}`, TELEGRAM_BOT_TOKEN: '1:only-for-local-tests', NODE_OPTIONS: `--import ${new URL('./offline.mjs', import.meta.url)}`, GROQ_API_URL: `http://localhost:${AI}`, GROQ_API_KEY: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com, salma@example.com, nour@example.com, amr@example.com, boss@example.com, owner@example.com', OWNER_EMAILS: 'owner@example.com, boss@example.com' };
+const env = { ...process.env, TELEGRAM_API_URL: `http://localhost:${TELEGRAM}`, TELEGRAM_BOT_TOKEN: '1:only-for-local-tests', NODE_OPTIONS: `--import ${new URL('./offline.mjs', import.meta.url)}`, GROQ_API_URL: `http://localhost:${AI}`, GROQ_API_KEY: 'test', VERCEL_BLOB_API_URL: `http://localhost:${BLOB}`, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test_only', BACKUP_KEY: Buffer.alloc(32, 7).toString('base64'), DATABASE_URL: at('mahfazty_app'), JOBS_DATABASE_URL: at('mahfazty_jobs'), NEON_AUTH_BASE_URL: `http://localhost:${AUTH}/neondb/auth`, NEON_AUTH_COOKIE_SECRET: 'only-for-local-tests-0123456789abcdef', CRON_SECRET: 'test-cron', ALLOWED_EMAILS: 'mona@example.com, karim@example.com, salma@example.com, dina@example.com, nour@example.com, amr@example.com, boss@example.com, owner@example.com', OWNER_EMAILS: 'owner@example.com, boss@example.com' };
 const app = spawn('node_modules/.bin/next', ['start', '-p', String(APP)], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; app.stdout.on('data', d => (log += d)); app.stderr.on('data', d => (log += d));
 for (let i = 0; i < 60; i++) { if (await fetch(site).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
@@ -64,7 +65,7 @@ async function person(options = {}) {
   return { context, page };
 }
 /** Cards settle into place before anything is photographed or measured. */
-const still = p => p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+const still = p => p.evaluate(() => Promise.all(document.getAnimations().filter(a => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
 const main = p => p.locator('main').innerText(), shot = async (p, n) => { if (shots) await still(p); if (shots) await p.screenshot({ path: `${shots}/${n}.png`, fullPage: true }); };
 const has = async (p, ...words) => { const s = await main(p); for (const w of words) assert.ok(s.includes(w), `“${w}” is missing from ${p.url()}:\n${s}`); };
 async function join(page, email, base = 'EGP') {
@@ -75,7 +76,7 @@ async function join(page, email, base = 'EGP') {
 }
 
 try {
-  // `ONLY=newer` or `ONLY=growing` before `npm run test:e2e` runs just those journeys, which do not build on the others.
+  // `ONLY=newer`, `ONLY=growing` or `ONLY=sizes` before `npm run test:e2e` runs just those journeys, which do not build on the others.
   if (!process.env.ONLY) {
   const a = await person(), b = await person({ viewport: { width: 390, height: 844 } }), { page } = a;
   await step('pages before the app open in both languages', async () => {
@@ -104,8 +105,10 @@ try {
   });
   await journeys({ a, b, join, has, shot, day, owner, env, step, site, auth, main, copies, asked, newPhone: more => person({ viewport: { width: 390, height: 844 }, ...more }) });
   }
-  if (process.env.ONLY !== 'growing') await newer({ person, join, has, shot, day, owner, step, site, auth, main });
-  if (process.env.ONLY !== 'newer') await growing({ person, join, has, shot, day, owner, step, site, main, told });
+  const run = k => !process.env.ONLY || process.env.ONLY === k;
+  if (run('newer')) await newer({ person, join, has, shot, day, owner, step, site, auth, main });
+  if (run('growing')) await growing({ person, join, has, shot, day, owner, step, site, main, told });
+  if (run('sizes')) await sizes({ person, join, day, owner, step, shot });
   assert.deepEqual(problems, [], 'the browser reported errors');
   console.log('All journeys passed.');
 } catch (e) {

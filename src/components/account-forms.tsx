@@ -9,7 +9,7 @@ const Field = ({ id, label, hint, ...x }: { id: string; label: string; hint?: st
   <div className="f"><label htmlFor={id}>{label}</label><input id={id} name={id} required aria-describedby={hint ? `${id}-h` : undefined} {...x} />{hint ? <span className="s" id={`${id}-h`}>{hint}</span> : null}</div>
 );
 const Note = ({ s }: { s: FormState }) => <>{s.error ? <p className="err" role="alert">{s.error}</p> : null}{s.done ? <p className="good" role="status">{s.done}</p> : null}</>;
-const Go = ({ pending, children, danger }: { pending: boolean; children: React.ReactNode; danger?: boolean }) => <button className={`btn ${danger ? 'd' : 'p'} full`} disabled={pending}>{children}</button>;
+const Go = ({ pending, children, danger }: { pending: boolean; children: React.ReactNode; danger?: boolean }) => <button className={`btn ${danger ? 'd' : 'p'} full`} disabled={pending} aria-busy={pending}>{children}</button>;
 const EMAIL: Pair = ['الإيميل', 'Email'], PASSWORD: Pair = ['كلمة السر', 'Password'], LONG: Pair = ['10 حروف على الأقل.', 'At least 10 characters.'], CODE: Pair = ['الكود اللي وصلك', 'The code we sent'];
 const code = { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 8, className: 'code', dir: 'ltr' } as const;
 
@@ -24,7 +24,7 @@ export function SignUpForm({ lang }: { lang: Lang }) {
 export function VerifyForm({ lang, email }: { lang: Lang; email: string }) {
   const t = tr(lang), [s, act, pending] = useActionState(verify, {}), [r, again, sending] = useActionState(sendCode, {});
   return <><form action={act} className="fields"><input type="hidden" name="email" value={email} /><Field id="code" label={t(CODE)} hint={t(['صالح 5 دقايق. لو مش لاقيه، بص في الرسايل غير المرغوبة.', 'Valid for 5 minutes. If you can’t find it, check your spam folder.'])} {...code} /><Note s={s} /><Go pending={pending}>{t(['أكّد', 'Confirm'])}</Go></form>
-    <form action={again} className="below"><input type="hidden" name="email" value={email} /><input type="hidden" name="type" value="email-verification" /><button className="plain" disabled={sending}>{t(['ابعت كود جديد', 'Send a new code'])}</button><Note s={r} /></form></>;
+    <form action={again} className="below"><input type="hidden" name="email" value={email} /><input type="hidden" name="type" value="email-verification" /><button className="plain" disabled={sending} aria-busy={sending}>{t(['ابعت كود جديد', 'Send a new code'])}</button><Note s={r} /></form></>;
 }
 export function ForgotForm({ lang }: { lang: Lang }) {
   const t = tr(lang), [s, act, pending] = useActionState(sendCode, {});
@@ -47,11 +47,11 @@ export function SettingsForm({ lang, name, base, hide }: { lang: Lang; name: str
   return <form onSubmit={send}><div className="set"><label htmlFor="name">{t(['الاسم', 'Name'])}</label><input id="name" name="name" defaultValue={name} maxLength={60} autoComplete="given-name" /></div>
     <div className="set"><label htmlFor="base">{t(['العملة الأساسية', 'Base currency'])}</label><Base lang={lang} value={base} /></div>
     <div className="set"><div><label htmlFor="hide">{t(['إخفاء المبالغ', 'Hide amounts'])}</label><p className="s">{t(['نقط مكان الأرقام، لو حد جنبك.', 'Dots in place of amounts when someone is nearby.'])}</p></div><input id="hide" name="hide" type="checkbox" defaultChecked={hide} /></div>
-    <div className="act" style={{ marginTop: 12, alignItems: 'center' }}><button className="btn p" disabled={pending}>{t(['احفظ', 'Save'])}</button><Note s={s} /></div></form>;
+    <div className="act" style={{ marginTop: 12, alignItems: 'center' }}><button className="btn p" disabled={pending} aria-busy={pending}>{t(['احفظ', 'Save'])}</button><Note s={s} /></div></form>;
 }
 export function PasswordForm({ lang }: { lang: Lang }) {
   const t = tr(lang), [s, act, pending] = useActionState(changePassword, {});
-  return <form action={act} className="fields"><Field id="current" type="password" dir="ltr" autoComplete="current-password" label={t(['كلمة السر الحالية', 'Current password'])} /><Field id="next" type="password" dir="ltr" autoComplete="new-password" minLength={10} maxLength={128} label={t(['كلمة السر الجديدة', 'New password'])} hint={t(LONG)} /><Note s={s} /><div className="act"><button className="btn" disabled={pending}>{t(['غيّر كلمة السر', 'Change password'])}</button></div></form>;
+  return <form action={act} className="fields"><Field id="current" type="password" dir="ltr" autoComplete="current-password" label={t(['كلمة السر الحالية', 'Current password'])} /><Field id="next" type="password" dir="ltr" autoComplete="new-password" minLength={10} maxLength={128} label={t(['كلمة السر الجديدة', 'New password'])} hint={t(LONG)} /><Note s={s} /><div className="act"><button className="btn" disabled={pending} aria-busy={pending}>{t(['غيّر كلمة السر', 'Change password'])}</button></div></form>;
 }
 export function DeleteForm({ lang }: { lang: Lang }) {
   const t = tr(lang), [s, act, pending] = useActionState(deleteAccount, {});

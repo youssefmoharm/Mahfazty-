@@ -20,17 +20,17 @@ export const Problem = ({ text }: { text: string }) => (text ? <p className="err
 
 export function DeleteTx({ id, deleted, lang }: { id: string; deleted: boolean; lang: Lang }) {
   const t = tr(lang), a = useAction(lang), [armed, arm] = useState(false);
-  return <>{deleted ? <button className="btn p" disabled={a.pending} onClick={() => a.run(() => setDeleted(id, false))}>{t(['رجّع المعاملة', 'Restore'])}</button>
-    : <button className="btn d" disabled={a.pending} onClick={() => (armed ? a.run(() => setDeleted(id, true), () => { arm(false); a.router.refresh(); }) : arm(true))}>{armed ? t(['أكّد الحذف', 'Confirm deletion']) : t(['احذف', 'Delete'])}</button>}<Problem text={a.error} /></>;
+  return <>{deleted ? <button className="btn p" disabled={a.pending} aria-busy={a.pending} onClick={() => a.run(() => setDeleted(id, false))}>{t(['رجّع المعاملة', 'Restore'])}</button>
+    : <button className="btn d" disabled={a.pending} aria-busy={a.pending} onClick={() => (armed ? a.run(() => setDeleted(id, true), () => { arm(false); a.router.refresh(); }) : arm(true))}>{armed ? t(['أكّد الحذف', 'Confirm deletion']) : t(['احذف', 'Delete'])}</button>}<Problem text={a.error} /></>;
 }
 export function FollowMarket({ id, lang }: { id: string; lang: Lang }) {
   const t = tr(lang), a = useAction(lang);
-  return <><button className="btn" disabled={a.pending} onClick={() => a.run(() => followMarket(id))}>{t(['ارجع لسعر السوق', 'Use the market price'])}</button><Problem text={a.error} /></>;
+  return <><button className="btn" disabled={a.pending} aria-busy={a.pending} onClick={() => a.run(() => followMarket(id))}>{t(['ارجع لسعر السوق', 'Use the market price'])}</button><Problem text={a.error} /></>;
 }
 export function Rename({ id, name, lang }: { id: string; name: string; lang: Lang }) {
   const t = tr(lang), a = useAction(lang), [open, setOpen] = useState(false), [v, setV] = useState(name);
   if (!open) return <button className="plain rename" onClick={() => setOpen(true)}>{t(['غيّر الاسم', 'Rename'])}</button>;
-  return <form className="filters" onSubmit={e => { e.preventDefault(); a.run(() => renameAsset(id, v), () => { setOpen(false); a.router.refresh(); }); }}><input value={v} maxLength={60} aria-label={t(['الاسم', 'Name'])} onChange={e => setV(e.target.value)} autoFocus /><button className="btn p" disabled={a.pending}>{t(['احفظ', 'Save'])}</button><Problem text={a.error} /></form>;
+  return <form className="filters" onSubmit={e => { e.preventDefault(); a.run(() => renameAsset(id, v), () => { setOpen(false); a.router.refresh(); }); }}><input value={v} maxLength={60} aria-label={t(['الاسم', 'Name'])} onChange={e => setV(e.target.value)} autoFocus /><button className="btn p" disabled={a.pending} aria-busy={a.pending}>{t(['احفظ', 'Save'])}</button><Problem text={a.error} /></form>;
 }
 
 /** A question that opens over the page. Nothing is deleted until the red button inside it is pressed. */
@@ -39,7 +39,7 @@ function Ask({ lang, open, title, go, done, action, small, children }: { lang: L
   return <><button type="button" className={`btn d${small ? ' t' : ''}`} onClick={() => box.current!.showModal()}><Icon n="trash" size={18} />{open}</button>
     <dialog ref={box} className="ask" aria-label={title} onCancel={e => { if (a.pending) e.preventDefault(); }}>
       <h2>{title}</h2><div className="stack">{children}</div><Problem text={a.error} />
-      <div className="act"><button type="button" className="btn d full" disabled={a.pending} onClick={() => a.run(action, () => { box.current?.close(); a.router.push(done); a.router.refresh(); })}>{a.pending ? t(['بيتمسح…', 'Clearing…']) : go}</button><button type="button" className="btn full" disabled={a.pending} onClick={() => box.current!.close()} autoFocus>{t(['لأ، سيبه', 'Keep it'])}</button></div>
+      <div className="act"><button type="button" className="btn d full" disabled={a.pending} aria-busy={a.pending} onClick={() => a.run(action, () => { box.current?.close(); a.router.push(done); a.router.refresh(); })}>{a.pending ? t(['بيتمسح…', 'Clearing…']) : go}</button><button type="button" className="btn full" disabled={a.pending} aria-busy={a.pending} onClick={() => box.current!.close()} autoFocus>{t(['لأ، سيبه', 'Keep it'])}</button></div>
     </dialog></>;
 }
 const Copy = ({ lang }: { lang: Lang }) => <p className="s">{tr(lang)(['مفيش رجوع بعد المسح. لو محتاج نسخة للاحتفاظ بيها: ', 'This can’t be undone. If you want a copy to keep: '])}<a href="/api/export" download style={{ textDecoration: 'underline' }}>{tr(lang)(['نزّل نسخة', 'download one'])}</a>.</p>;

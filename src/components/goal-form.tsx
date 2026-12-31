@@ -20,10 +20,10 @@ export function GoalForm({ lang, today, assets, goal, start }: { lang: Lang; tod
     </div>
     <fieldset className="picks"><legend>{t(['إيه من أصولك بيتحسب للهدف ده؟', 'Which of your assets count towards it?'])}</legend>
       {assets.length ? assets.map(a => <label className="item pickrow" key={a.id}><span><input type="checkbox" checked={picked.includes(a.id)} onChange={e => pick(e.target.checked ? [...picked, a.id] : picked.filter(x => x !== a.id))} /><b>{a.name}</b></span><b className="n">{a.value}</b></label>) : <p className="s">{t(['لسه مفيش أصول. احفظ الهدف دلوقتي واختارها بعدين.', 'There are no assets yet. Save the goal now and choose them later.'])}</p>}</fieldset>
-    <Bad errors={errors} /><div className="act"><button className="btn p" disabled={pending}>{t(['احفظ الهدف', 'Save goal'])}</button></div>
+    <Bad errors={errors} /><div className="act"><button className="btn p" disabled={pending} aria-busy={pending}>{t(['احفظ الهدف', 'Save goal'])}</button></div>
   </form>;
 }
 export function DeleteGoal({ id, lang }: { id: string; lang: Lang }) {
   const t = tr(lang), a = useAction(lang), [armed, arm] = useState(false);
-  return <><button className="btn d" disabled={a.pending} onClick={() => (armed ? a.run(() => deleteGoal(id), () => { a.router.push('/goals'); a.router.refresh(); }) : arm(true))}>{armed ? t(['أكّد المسح', 'Confirm deletion']) : t(['امسح الهدف', 'Delete goal'])}</button><Problem text={a.error} /></>;
+  return <><button className="btn d" disabled={a.pending} aria-busy={a.pending} onClick={() => (armed ? a.run(() => deleteGoal(id), () => { a.router.push('/goals'); a.router.refresh(); }) : arm(true))}>{armed ? t(['أكّد المسح', 'Confirm deletion']) : t(['امسح الهدف', 'Delete goal'])}</button><Problem text={a.error} /></>;
 }
